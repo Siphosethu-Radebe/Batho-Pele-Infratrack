@@ -1,18 +1,24 @@
 {
-  "name": "Batho Pele InfraTrack — Municipal Dispatch",
+  "name": "Batho Pele InfraTrack — Contractor & Field Verification",
   "short_name": "InfraTrack ZA",
-  "description": "South African municipal infrastructure maintenance fleet and field-team dispatch tracker with GPS photo verification.",
+  "description": "South African municipal infrastructure contractor verification, 20m GPS photo proof, and MFMA SLA enforcement.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#007749",
+  "background_color": "#005A32",
+  "theme_color": "#005A32",
   "orientation": "portrait-primary",
   "icons": [
+    {
+      "src": "/logo.jpg",
+      "sizes": "1024x576",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ]
 }

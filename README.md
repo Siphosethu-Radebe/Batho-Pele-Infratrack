@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./public/logo.jpg" alt="Batho Pele InfraTrack — Contractor & Field Verification" width="640" />
+</p>
+
 # Batho Pele InfraTrack — South African External Contractor Verification & SLA Enforcement
 
 A lightweight, offline-first **Proof-of-Work & Invoice Gatekeeping** platform designed specifically for **South African District & Local Municipalities** and **SOE subcontractors** (SANRAL, Eskom, Rand Water).

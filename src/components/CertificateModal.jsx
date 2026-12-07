@@ -42,18 +42,27 @@ export default function CertificateModal({ certificate, onClose }) {
           <div className="sa-flag-ribbon rounded-full" />
 
           {/* Official Header */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
-            <div>
-              <div className="flex items-center gap-2 text-emerald-800 font-extrabold text-xs uppercase tracking-widest">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Batho Pele InfraTrack • MFMA Invoice Gatekeeper</span>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-[#005A32] pb-4">
+            <div className="flex items-start gap-3.5">
+              <div className="bg-[#005A32] border-2 border-[#C59B27] rounded-[3px] overflow-hidden shrink-0 h-14 w-24 flex items-center justify-center">
+                <img
+                  src="/logo.jpg"
+                  alt="Batho Pele InfraTrack"
+                  className="w-full h-full object-cover scale-110"
+                />
               </div>
-              <h2 className="text-2xl font-black text-slate-900 mt-1 tracking-tight">
-                VERIFIED COMPLETION CERTIFICATE
-              </h2>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Authorises Municipal Finance / SCM to release contractor payment for verified field works.
-              </p>
+              <div>
+                <div className="flex items-center gap-2 text-[#005A32] font-extrabold text-xs uppercase tracking-widest">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Batho Pele InfraTrack • MFMA Invoice Gatekeeper</span>
+                </div>
+                <h2 className="font-gov-serif text-2xl font-black text-[#1A1D1A] mt-1 tracking-tight">
+                  VERIFIED COMPLETION CERTIFICATE
+                </h2>
+                <p className="text-xs text-[#4B524D] mt-0.5">
+                  Authorises Municipal Finance / SCM to release contractor payment for verified field works.
+                </p>
+              </div>
             </div>
             <div className="sm:text-right shrink-0">
               <div className="inline-block px-3 py-1 rounded-lg bg-emerald-50 border-2 border-emerald-700 text-emerald-900 font-mono text-sm font-black">

@@ -53,27 +53,6 @@ export const OFFICIAL_ROLES = [
   },
 ];
 
-function SouthAfricanGovEmblem() {
-  return (
-    <svg viewBox="0 0 64 64" className="w-12 h-12 shrink-0" aria-label="Republic of South Africa Municipal Emblem">
-      {/* Heraldic Shield & Rising Sun inspired institutional mark */}
-      <circle cx="32" cy="14" r="7" fill="#FFB81C" />
-      <path d="M18 14h28" stroke="#C59B27" strokeWidth="1.5" />
-      <path
-        d="M14 20h36v18c0 12-18 22-18 22S14 50 14 38V20z"
-        fill="#005A32"
-        stroke="#C59B27"
-        strokeWidth="2.5"
-      />
-      {/* Stylized National Y-band inside shield */}
-      <path d="M16 24l16 12 16-12" fill="none" stroke="#FFB81C" strokeWidth="3.5" />
-      <path d="M32 36v20" stroke="#FFB81C" strokeWidth="3.5" />
-      {/* Protea crown motif */}
-      <path d="M24 31l8-6 8 6-8 4-8-4z" fill="#ffffff" />
-    </svg>
-  );
-}
-
 export default function App() {
   const [mode, setMode] = useState('DASHBOARD');
   const [activeRoleId, setActiveRoleId] = useState('CFO_GATEKEEPER');
@@ -177,9 +156,15 @@ export default function App() {
       {/* 2. Authentic White South African Departmental Masthead (CoGTA / National Treasury / gov.za style) */}
       <header className="bg-white border-b-2 border-[#C59B27]">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Heraldic Emblem + Department Lockup */}
+          {/* Official Batho Pele InfraTrack Logo + Republic Department Lockup */}
           <div className="flex items-center gap-3.5">
-            <SouthAfricanGovEmblem />
+            <div className="bg-[#005A32] border-2 border-[#C59B27] rounded-[3px] overflow-hidden shadow-xs shrink-0 h-14 w-28 flex items-center justify-center">
+              <img
+                src="/logo.jpg"
+                alt="Batho Pele InfraTrack — Contractor & Field Verification"
+                className="w-full h-full object-cover scale-110"
+              />
+            </div>
             <div className="border-l-2 border-[#C59B27] pl-3.5">
               <div className="text-[10px] font-bold tracking-[0.18em] uppercase text-[#005A32]">
                 Republic of South Africa • Cooperative Governance & Traditional Affairs
@@ -188,7 +173,7 @@ export default function App() {
                 Batho Pele InfraTrack
               </div>
               <div className="text-xs text-[#4B524D] font-medium">
-                Municipal Infrastructure Support Agent (MISA) — External Contractor Proof-of-Work & SLA Portal
+                Contractor & Field Verification • Municipal Infrastructure Support Agent (MISA)
               </div>
             </div>
           </div>
