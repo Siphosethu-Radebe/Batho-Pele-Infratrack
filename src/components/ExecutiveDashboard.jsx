@@ -37,6 +37,8 @@ import CertificateModal from './CertificateModal.jsx';
 import WhatsAppCardModal from './WhatsAppCardModal.jsx';
 import IntegrationsConsole from './IntegrationsConsole.jsx';
 import MayCoBriefModal from './MayCoBriefModal.jsx';
+import DigitalTwin3D from './DigitalTwin3D.jsx';
+import AnimatedCounter from './AnimatedCounter.jsx';
 
 export default function ExecutiveDashboard({
   summary,
@@ -170,9 +172,20 @@ export default function ExecutiveDashboard({
         ))}
       </div>
 
-      {/* 4 Formal Government KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-[3px] border-t-4 border-t-[#A61C1C] border border-[#D4D2C7] p-4">
+      {/* Interactive 3D / 4D South African Municipal Infrastructure Digital Twin */}
+      <DigitalTwin3D
+        workOrders={entityScopedOrders}
+        crews={crews}
+        summary={summary}
+        onSelectWorkOrder={(wo) => {
+          setSelectedOrder(wo);
+          setVerifyModalOrderId(wo.id);
+        }}
+      />
+
+      {/* 4 Animated 3D Government KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 gov-fade-in">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#A61C1C] border border-[#CCCCCC] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#A61C1C]">
               Ghost-Billing Blocked
@@ -180,14 +193,14 @@ export default function ExecutiveDashboard({
             <ShieldAlert className="w-4 h-4 text-[#A61C1C]" />
           </div>
           <div className="mt-2 font-mono text-2xl font-extrabold text-[#1A1D1A]">
-            {formatZar(kpis.blocked_fraud_zar)}
+            <AnimatedCounter value={kpis.blocked_fraud_zar || 0} prefix="R " />
           </div>
           <p className="text-xs text-[#4B524D] mt-1">
-            <b className="text-[#A61C1C]">{kpis.flagged_fraud_count || 0} irregular claims</b> blocked by 20m GPS, SHA-256 & CSD Tax gate
+            <b className="text-[#A61C1C]">{kpis.flagged_fraud_count || 0} irregular claims</b> blocked by 20m GPS, SHA-256 &amp; CSD Tax gate
           </p>
         </div>
 
-        <div className="bg-white rounded-[3px] border-t-4 border-t-[#005A32] border border-[#D4D2C7] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#005A32] border border-[#CCCCCC] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#005A32]">
               Certified Net Payable (90%)
@@ -196,7 +209,7 @@ export default function ExecutiveDashboard({
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-2xl font-extrabold text-[#1A1D1A]">
-              {formatZar(certifiedNetPayableZar)}
+              <AnimatedCounter value={certifiedNetPayableZar} prefix="R " />
             </span>
           </div>
           <p className="text-xs text-[#4B524D] mt-1">
@@ -204,7 +217,7 @@ export default function ExecutiveDashboard({
           </p>
         </div>
 
-        <div className="bg-white rounded-[3px] border-t-4 border-t-[#C59B27] border border-[#D4D2C7] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#C59B27] border border-[#CCCCCC] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A6808]">
               Invoices Held Pending Proof
@@ -213,18 +226,18 @@ export default function ExecutiveDashboard({
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-2xl font-extrabold text-[#1A1D1A]">
-              {kpis.pending_verification_count || 0} Jobs
+              <AnimatedCounter value={kpis.pending_verification_count || 0} suffix=" Jobs" />
             </span>
             <span className="text-xs font-mono font-bold text-[#8A6808]">
               ({formatZar(kpis.held_pending_zar)})
             </span>
           </div>
           <p className="text-xs text-[#4B524D] mt-1">
-            Locked under MFMA Sec. 65 until technical & resident QA passes
+            Locked under MFMA Sec. 65 until technical &amp; resident QA passes
           </p>
         </div>
 
-        <div className="bg-white rounded-[3px] border-t-4 border-t-[#1A1D1A] border border-[#D4D2C7] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#1A1D1A] border border-[#CCCCCC] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#3D423E]">
               Ward Councillor WhatsApp
@@ -233,14 +246,14 @@ export default function ExecutiveDashboard({
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-mono text-2xl font-extrabold text-[#1A1D1A]">
-              {kpis.whatsapp_cards_sent_count || 0} Dispatched
+              <AnimatedCounter value={kpis.whatsapp_cards_sent_count || 0} suffix=" Sent" />
             </span>
             <span className="text-xs font-bold text-[#005A32]">
-              {kpis.sla_compliance_pct ?? 100}% SLA
+              <AnimatedCounter value={kpis.sla_compliance_pct ?? 100} suffix="% SLA" />
             </span>
           </div>
           <p className="text-xs text-[#4B524D] mt-1">
-            Auto-sent verified Before & After proof cards to Ward Councillors
+            Auto-sent verified Before &amp; After proof cards to Ward Councillors
           </p>
         </div>
       </div>

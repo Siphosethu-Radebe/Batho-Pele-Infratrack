@@ -103,6 +103,85 @@
   animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
+/* Smooth Live Government Telemetry Ticker */
+@keyframes gov-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.gov-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: gov-marquee 34s linear infinite;
+}
+
+.gov-ticker-track:hover {
+  animation-play-state: paused;
+}
+
+/* 3D Interactive Depth Cards with National Gold Shimmer */
+.gov-3d-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms ease, border-color 240ms ease;
+  transform-style: preserve-3d;
+}
+
+.gov-3d-card:hover {
+  transform: translateY(-4px) perspective(800px) rotateX(2.5deg);
+  box-shadow: 0 14px 28px -10px rgba(0, 90, 50, 0.22);
+}
+
+.gov-3d-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 184, 28, 0.14) 50%, transparent 80%);
+  transition: left 620ms ease;
+  pointer-events: none;
+}
+
+.gov-3d-card:hover::after {
+  left: 145%;
+}
+
+/* Subtle Civic Crest 3D Float */
+@keyframes crest-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.gov-crest-live {
+  animation: crest-float 4.2s ease-in-out infinite;
+}
+
+/* Smooth Entrance */
+@keyframes gov-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gov-fade-in {
+  animation: gov-fade-up 380ms ease-out both;
+}
+
 /* Audit-Ready PDF Certificate & MayCo Brief Print Rules */
 @media print {
   body * {

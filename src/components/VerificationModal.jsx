@@ -23,6 +23,7 @@ import {
   formatZar,
   formatDateTime,
 } from '../api.js';
+import BeforeAfterSlider from './BeforeAfterSlider.jsx';
 
 export default function VerificationModal({
   workOrderId,
@@ -330,6 +331,16 @@ export default function VerificationModal({
                     </p>
                   </div>
                 </div>
+              )}
+
+              {/* Interactive 4D Before / After Wipe Comparison Slider */}
+              {wo.before_photo_url && wo.after_photo_url && (
+                <BeforeAfterSlider
+                  beforeUrl={wo.before_photo_url}
+                  afterUrl={wo.after_photo_url}
+                  beforeLabel={`BEFORE (${wo.before_distance_m ?? 0}m GPS)`}
+                  afterLabel={`AFTER (${wo.after_distance_m ?? 0}m GPS)`}
+                />
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

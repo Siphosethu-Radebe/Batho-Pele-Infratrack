@@ -209,7 +209,7 @@ export default function App() {
             <img
               src="/logo.jpg"
               alt="Batho Pele InfraTrack — South African Civic Crest"
-              className="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0"
+              className="gov-crest-live w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0"
             />
             <div className="border-l-2 border-[#005A32] pl-3.5">
               <div className="text-[11px] font-semibold lowercase tracking-wide text-[#444444] leading-none">
@@ -343,21 +343,39 @@ export default function App() {
         </div>
       </header>
 
-      {/* 5. Official Government Public Notice Strip (gov.za / SARS alert pattern) */}
+      {/* 5. Live Moving Government Telemetry Ticker (Pauses on Hover) */}
       <div className="max-w-[1260px] w-full mx-auto px-4 pt-4">
-        <div className="bg-[#FFF9E6] border border-[#D8BE6F] border-l-4 border-l-[#C89B3C] px-4 py-2.5 text-xs text-[#3D3100] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Megaphone className="w-4 h-4 text-[#8A6808] shrink-0" />
-            <span>
-              <b>OFFICIAL MFMA DIRECTIVE:</b> Contractor EFT payments are strictly gated on ≤20m GPS-locked live camera proof, CSD Tax Pin compliance, and 10% Defects Liability Retention.
-            </span>
+        <div className="bg-[#FFF9E6] border border-[#D8BE6F] border-l-4 border-l-[#C89B3C] text-xs text-[#3D3100] flex items-center overflow-hidden">
+          <div className="bg-[#005A32] text-white px-3 py-2 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5 shrink-0 z-10">
+            <span className="keep-circle w-2 h-2 rounded-full bg-[#4ADE80] animate-ping" />
+            <span>LIVE MFMA FEED</span>
+          </div>
+          <div className="flex-1 overflow-hidden py-2">
+            <div className="gov-ticker-track gap-10 px-4 text-xs font-semibold">
+              {[0, 1].map((dup) => (
+                <div key={dup} className="flex items-center gap-10 shrink-0">
+                  <span className="text-[#A61C1C] font-bold">
+                    ● GHOST-BILLING BLOCKED: R {(summary?.kpis?.blocked_fraud_zar || 82700).toLocaleString('en-ZA')} frozen by 20m GPS &amp; SHA-256 Gate
+                  </span>
+                  <span className="text-[#005A32]">
+                    ● 20m STRICT GEOFENCE ACTIVE across {summary?.wards?.length || 8} Municipal Wards &amp; SOE Corridors
+                  </span>
+                  <span className="text-[#3D3100]">
+                    ● MFMA SEC. 65: {certificates.length} Completion Certificates issued with 10% Defects Retention
+                  </span>
+                  <span className="text-[#005A32]">
+                    ● WHATSAPP BRIDGE: {whatsappNotifications.length} Verified Before/After Proof Cards dispatched to Ward Councillors
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setMode('RESIDENT')}
-            className="text-[#005A32] font-bold underline cursor-pointer shrink-0"
+            className="bg-[#FFF0C2] hover:bg-[#FFE394] border-l border-[#D8BE6F] px-3 py-2 text-[#005A32] font-bold cursor-pointer shrink-0 text-[11px]"
           >
-            Residents: Report a Fault or Track Case # →
+            Report / Track Case →
           </button>
         </div>
       </div>

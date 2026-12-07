@@ -21,6 +21,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { api, CATEGORY_META, formatDateTime, formatTimeAgo } from '../api.js';
+import BeforeAfterSlider from './BeforeAfterSlider.jsx';
 
 const PUBLIC_STATUS_BADGE = {
   REPORTED: { label: 'Reported — Queued', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
@@ -520,36 +521,28 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                 return (
                   <div
                     key={item.id}
-                    className={`bg-white rounded-2xl border shadow-2xs overflow-hidden flex flex-col justify-between ${
-                      item.resident_qa_status === 'DISPUTED' ? 'border-red-300' : 'border-slate-200'
+                    className={`gov-3d-card bg-white border overflow-hidden flex flex-col justify-between ${
+                      item.resident_qa_status === 'DISPUTED' ? 'border-[#A61C1C]' : 'border-[#CCCCCC]'
                     }`}
                   >
                     <div>
-                      <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                      <div className="px-4 py-3 bg-[#F7F7F5] border-b border-[#CCCCCC] flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-slate-800">{item.id}</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>
+                          <span className="font-mono text-xs font-bold text-[#005A32]">{item.case_number || item.id}</span>
+                          <span className={`text-[10px] px-2 py-0.5 border ${st.cls}`}>{st.label}</span>
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                          <Users className="w-3.5 h-3.5 text-emerald-700" />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#444444]">
+                          <Users className="w-3.5 h-3.5 text-[#005A32]" />
                           {item.resident_reports_count} affected
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-1 p-2 bg-slate-100">
-                        <div className="relative rounded-lg overflow-hidden">
-                          <img src={item.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover" />
-                          <span className="absolute bottom-1 left-1 bg-amber-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
-                            BEFORE
-                          </span>
-                        </div>
-                        <div className="relative rounded-lg overflow-hidden">
-                          <img src={item.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover" />
-                          <span className="absolute bottom-1 left-1 bg-emerald-600 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded">
-                            AFTER CLAIMED
-                          </span>
-                        </div>
-                      </div>
+                      <BeforeAfterSlider
+                        beforeUrl={item.before_photo_url}
+                        afterUrl={item.after_photo_url}
+                        beforeLabel="BEFORE"
+                        afterLabel="AFTER CLAIMED"
+                      />
 
                       <div className="p-4 space-y-2">
                         <div className="text-[11px] font-bold text-emerald-700">
