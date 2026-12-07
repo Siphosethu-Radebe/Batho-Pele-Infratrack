@@ -475,11 +475,11 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
 
       {/* Right Side: Rugged Field Mobile Frame */}
       <div className="lg:col-span-7">
-        <div className="bg-[#1A1D1A] rounded-[24px] p-2.5 shadow-xl border-4 border-[#333633] max-w-md mx-auto">
-          <div className="bg-[#F4F4EF] rounded-[18px] overflow-hidden min-h-[640px] flex flex-col">
+        <div className="bg-[#141414] rounded-[24px] p-2.5 shadow-xl border-4 border-[#333633] max-w-md mx-auto">
+          <div className="bg-[#F6F7F8] rounded-[18px] overflow-hidden min-h-[640px] flex flex-col">
             {/* Official SA Government Field Header */}
-            <div className="bg-[#005A32] text-white px-4 py-3.5 border-b-4 border-[#C59B27]">
-              <div className="flex items-center justify-between text-[10px] text-[#FFB81C] font-mono mb-1.5">
+            <div className="bg-[#0D6E6E] text-white px-4 py-3.5 border-b-4 border-[#0D6E6E]">
+              <div className="flex items-center justify-between text-[10px] text-[#14B8A6] font-mono mb-1.5">
                 <span>20m GEOFENCE • LIVE CAM ONLY</span>
                 <span>{offlineMode ? 'OFFLINE MODE' : 'PWA READY'}</span>
               </div>
@@ -641,11 +641,11 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                       <button
                         type="button"
                         onClick={startLiveCamera}
-                        className={`w-full py-3 bg-[#005A32] hover:bg-[#00351D] text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer ${
+                        className={`w-full py-3 bg-[#0D6E6E] hover:bg-[#141414] text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer ${
                           lang === 'ICONS' ? 'text-base' : 'text-xs'
                         }`}
                       >
-                        <Camera className="w-4 h-4 text-[#FFB81C]" />
+                        <Camera className="w-4 h-4 text-[#14B8A6]" />
                         {t.openCamera}
                       </button>
                       {cameraError && (

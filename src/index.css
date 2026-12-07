@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --gov-green: #005A32;
-  --gov-green-hover: #004225;
-  --gov-green-dark: #00351D;
-  --gov-green-tint: #EBF3EE;
-  --gov-gold: #C89B3C;
-  --gov-gold-bright: #FFB81C;
-  --gov-canvas: #EFEFED;
-  --gov-border: #CCCCCC;
-  --gov-ink: #222222;
-  --gov-muted: #555555;
-  --gov-crimson: #A61C1C;
+  --civic-charcoal: #141414;
+  --civic-charcoal-soft: #26292E;
+  --civic-teal: #0D6E6E;
+  --civic-teal-dark: #095252;
+  --civic-teal-bright: #14B8A6;
+  --civic-teal-soft: #EBF6F6;
+  --civic-canvas: #F6F7F8;
+  --civic-border: #D9DDE2;
+  --civic-ink: #141414;
+  --civic-muted: #525866;
+  --civic-crimson: #C81E1E;
 }
 
 @layer base {
   body {
     font-family: 'Open Sans', Arial, Helvetica, sans-serif;
-    background-color: var(--gov-canvas);
-    color: var(--gov-ink);
+    background-color: var(--civic-canvas);
+    color: var(--civic-ink);
   }
 
   .font-gov-serif {
@@ -30,17 +30,17 @@
   }
 }
 
-/* Official SA Government National Flag Accent Bar */
+/* Subtle Official SA National Flag Accent Ribbon */
 .sa-flag-ribbon {
-  height: 5px;
+  height: 4px;
   background: linear-gradient(
     90deg,
     #007749 0%,
     #007749 34%,
     #FFB81C 34%,
     #FFB81C 45%,
-    #111111 45%,
-    #111111 55%,
+    #141414 45%,
+    #141414 55%,
     #DE3831 55%,
     #DE3831 78%,
     #002395 78%,
@@ -48,23 +48,15 @@
   );
 }
 
-/* Global override to keep institutional sharp gov.za geometry (no bubbly SaaS cards) */
+/* Crisp Architectural Civic Geometry */
 .gov-portal-shell .rounded-2xl,
 .gov-portal-shell .rounded-xl,
 .gov-portal-shell .rounded-lg {
-  border-radius: 2px !important;
+  border-radius: 3px !important;
 }
 
 .gov-portal-shell .rounded-full:not(.keep-circle) {
-  border-radius: 2px !important;
-}
-
-.gov-section-title {
-  font-family: 'Open Sans', Arial, sans-serif;
-  font-weight: 700;
-  color: #005A32;
-  border-bottom: 2px solid #005A32;
-  padding-bottom: 6px;
+  border-radius: 3px !important;
 }
 
 .leaflet-container {
@@ -73,9 +65,9 @@
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 2px !important;
-  border: 1px solid #999999 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18) !important;
+  border-radius: 3px !important;
+  border: 1px solid #C7CDD6 !important;
+  box-shadow: 0 8px 20px rgba(20, 20, 20, 0.14) !important;
   padding: 0 !important;
 }
 
@@ -85,32 +77,19 @@
 }
 
 @keyframes pulse-ring {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.9;
-  }
-  70% {
-    transform: scale(1.65);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.65);
-    opacity: 0;
-  }
+  0% { transform: scale(0.85); opacity: 0.9; }
+  70% { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1.65); opacity: 0; }
 }
 
 .marker-pulse-ring {
   animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
-/* Smooth Live Government Telemetry Ticker */
+/* Smooth Live Civic Telemetry Ticker */
 @keyframes gov-marquee {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
 }
 
 .gov-ticker-track {
@@ -123,7 +102,7 @@
   animation-play-state: paused;
 }
 
-/* 3D Interactive Depth Cards with National Gold Shimmer */
+/* 3D Architectural Hover Depth with Subtle Teal Light Sweep */
 .gov-3d-card {
   position: relative;
   overflow: hidden;
@@ -132,8 +111,9 @@
 }
 
 .gov-3d-card:hover {
-  transform: translateY(-4px) perspective(800px) rotateX(2.5deg);
-  box-shadow: 0 14px 28px -10px rgba(0, 90, 50, 0.22);
+  transform: translateY(-4px) perspective(800px) rotateX(2deg);
+  box-shadow: 0 14px 28px -10px rgba(13, 110, 110, 0.18);
+  border-color: #0D6E6E;
 }
 
 .gov-3d-card::after {
@@ -143,7 +123,7 @@
   left: -130%;
   width: 65%;
   height: 100%;
-  background: linear-gradient(110deg, transparent 20%, rgba(255, 184, 28, 0.14) 50%, transparent 80%);
+  background: linear-gradient(110deg, transparent 20%, rgba(20, 184, 166, 0.12) 50%, transparent 80%);
   transition: left 620ms ease;
   pointer-events: none;
 }
@@ -152,45 +132,28 @@
   left: 145%;
 }
 
-/* Subtle Civic Crest 3D Float */
 @keyframes crest-float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
 }
 
 .gov-crest-live {
   animation: crest-float 4.2s ease-in-out infinite;
 }
 
-/* Smooth Entrance */
 @keyframes gov-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .gov-fade-in {
   animation: gov-fade-up 380ms ease-out both;
 }
 
-/* Audit-Ready PDF Certificate & MayCo Brief Print Rules */
 @media print {
-  body * {
-    visibility: hidden;
-  }
+  body * { visibility: hidden; }
   .printable-certificate,
-  .printable-certificate * {
-    visibility: visible;
-  }
+  .printable-certificate * { visibility: visible; }
   .printable-certificate {
     position: fixed !important;
     inset: 0 !important;
@@ -202,7 +165,5 @@
     border: none !important;
     background: #ffffff !important;
   }
-  .no-print {
-    display: none !important;
-  }
+  .no-print { display: none !important; }
 }

@@ -185,8 +185,8 @@ export default function VerificationModal({
 
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white w-full max-w-5xl rounded-[3px] shadow-2xl border-2 border-[#005A32] overflow-hidden my-auto max-h-[92vh] flex flex-col">
-        <div className="px-5 py-4 bg-[#005A32] text-white border-b-4 border-[#C59B27] flex items-start justify-between gap-4">
+      <div className="bg-white w-full max-w-5xl rounded-[3px] shadow-2xl border-2 border-[#0D6E6E] overflow-hidden my-auto max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 bg-[#0D6E6E] text-white border-b-4 border-[#0D6E6E] flex items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
@@ -315,18 +315,18 @@ export default function VerificationModal({
               )}
 
               {wo.resident_photo_url && (
-                <div className="bg-white rounded-[3px] border border-[#D4D2C7] p-3.5 flex flex-col sm:flex-row items-start gap-3.5">
+                <div className="bg-white rounded-[3px] border border-[#D9DDE2] p-3.5 flex flex-col sm:flex-row items-start gap-3.5">
                   <img
                     src={wo.resident_photo_url}
                     alt="Citizen reported fault"
-                    className="w-full sm:w-44 aspect-[16/10] object-cover rounded-[2px] border border-[#D4D2C7] shrink-0"
+                    className="w-full sm:w-44 aspect-[16/10] object-cover rounded-[2px] border border-[#D9DDE2] shrink-0"
                   />
                   <div className="text-xs space-y-1">
-                    <span className="inline-block text-[10px] font-bold uppercase px-2 py-0.5 bg-[#E8F2EC] text-[#005A32] border border-[#B7D6C4] rounded-[2px]">
+                    <span className="inline-block text-[10px] font-bold uppercase px-2 py-0.5 bg-[#EBF6F6] text-[#0D6E6E] border border-[#B2DFDB] rounded-[2px]">
                       Citizen Reported Photo (Optional Intake)
                     </span>
-                    <p className="font-bold text-[#1A1D1A]">Submitted by Resident for Dispatch Visual Context</p>
-                    <p className="text-[#4B524D]">
+                    <p className="font-bold text-[#141414]">Submitted by Resident for Dispatch Visual Context</p>
+                    <p className="text-[#525866]">
                       Stored separately from contractor proof — contractors must still capture their own 20m GPS-locked live Before & After photos on site.
                     </p>
                   </div>
@@ -381,7 +381,7 @@ export default function VerificationModal({
                       <span className="text-slate-500">SARS / CSD Tax Pin</span>
                       <span
                         className={`font-mono font-bold ${
-                          wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'text-[#A61C1C]' : 'text-[#005A32]'
+                          wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'text-[#C81E1E]' : 'text-[#0D6E6E]'
                         }`}
                       >
                         {wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'NON-COMPLIANT ✕' : 'COMPLIANT ✓'}
@@ -389,7 +389,7 @@ export default function VerificationModal({
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">mSCOA Vote Code</span>
-                      <span className="font-mono font-bold text-[#005A32]">{wo.mscoa_vote_code || '0140-2210-RDS'}</span>
+                      <span className="font-mono font-bold text-[#0D6E6E]">{wo.mscoa_vote_code || '0140-2210-RDS'}</span>
                     </div>
                     <div className="flex justify-between pt-2 border-t border-slate-100">
                       <span className="text-slate-500">Rate-Card Estimate</span>
@@ -432,7 +432,7 @@ export default function VerificationModal({
                   </div>
 
                   {activeRole && !activeRole.canApprovePayment && (
-                    <div className="mt-3 p-2.5 bg-[#FFF9E6] border border-[#C59B27] text-[#6B4F00] text-xs font-semibold rounded-[2px]">
+                    <div className="mt-3 p-2.5 bg-[#F6F7F8] border border-[#0D6E6E] text-[#374151] text-xs font-semibold rounded-[2px]">
                       MFMA Segregation of Duties: Current role (<b>{activeRole.title}</b>) cannot release payment certificates. Switch to CFO / PMU Engineer in the top header to authorise payment.
                     </div>
                   )}
@@ -442,7 +442,7 @@ export default function VerificationModal({
                       type="button"
                       disabled={submitting || !wo.after_photo_url || (activeRole && !activeRole.canApprovePayment)}
                       onClick={() => handleDecision('APPROVE')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#0D6E6E] hover:bg-[#095252] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
                     >
                       <Award className="w-4 h-4" />
                       Approve, Issue Certificate (90% Net) & WhatsApp
@@ -462,7 +462,7 @@ export default function VerificationModal({
                       type="button"
                       disabled={submitting || (activeRole && !activeRole.canApprovePayment)}
                       onClick={() => handleDecision('ESCALATE_SIU')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#A61C1C] hover:bg-[#821414] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#C81E1E] hover:bg-[#991B1B] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
                     >
                       <FileWarning className="w-4 h-4" />
                       Freeze & Escalate SIU

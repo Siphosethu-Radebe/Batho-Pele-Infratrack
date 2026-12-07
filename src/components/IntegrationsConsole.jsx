@@ -66,54 +66,54 @@ export default function IntegrationsConsole({ onRefresh }) {
     <div className="space-y-5">
       {/* Top 4 Production Connector Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="bg-white border-t-4 border-t-[#005A32] border border-[#D4D2C7] rounded-[3px] p-4">
+        <div className="bg-white border-t-4 border-t-[#0D6E6E] border border-[#D9DDE2] rounded-[3px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase text-[#005A32]">Auth & SSO (gov.za)</span>
-            <KeyRound className="w-4 h-4 text-[#005A32]" />
+            <span className="text-[11px] font-bold uppercase text-[#0D6E6E]">Auth & SSO (gov.za)</span>
+            <KeyRound className="w-4 h-4 text-[#0D6E6E]" />
           </div>
-          <div className="font-bold text-sm text-[#1A1D1A] mt-1.5">
+          <div className="font-bold text-sm text-[#141414] mt-1.5">
             {status?.sso?.mode || 'LOCAL_JWT_RBAC'}
           </div>
-          <p className="text-[11px] text-[#4B524D] mt-1">
+          <p className="text-[11px] text-[#525866] mt-1">
             HS256 signed JWT RBAC active + Microsoft Entra ID / SITA OIDC env-ready.
           </p>
         </div>
 
-        <div className="bg-white border-t-4 border-t-[#005A32] border border-[#D4D2C7] rounded-[3px] p-4">
+        <div className="bg-white border-t-4 border-t-[#0D6E6E] border border-[#D9DDE2] rounded-[3px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase text-[#005A32]">WhatsApp Cloud API</span>
-            <MessageCircle className="w-4 h-4 text-[#005A32]" />
+            <span className="text-[11px] font-bold uppercase text-[#0D6E6E]">WhatsApp Cloud API</span>
+            <MessageCircle className="w-4 h-4 text-[#0D6E6E]" />
           </div>
-          <div className="font-bold text-sm text-[#1A1D1A] mt-1.5">
+          <div className="font-bold text-sm text-[#141414] mt-1.5">
             {status?.whatsapp?.mode || 'SANDBOX_DISPATCH_AND_WA_ME'}
           </div>
-          <p className="text-[11px] text-[#4B524D] mt-1">
+          <p className="text-[11px] text-[#525866] mt-1">
             Meta Graph v21.0 outbound client + live webhook at <code className="font-mono">/api/webhooks/whatsapp</code>.
           </p>
         </div>
 
-        <div className="bg-white border-t-4 border-t-[#C59B27] border border-[#D4D2C7] rounded-[3px] p-4">
+        <div className="bg-white border-t-4 border-t-[#0D6E6E] border border-[#D9DDE2] rounded-[3px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase text-[#8A6808]">National Treasury CSD</span>
-            <SearchCheck className="w-4 h-4 text-[#8A6808]" />
+            <span className="text-[11px] font-bold uppercase text-[#0D6E6E]">National Treasury CSD</span>
+            <SearchCheck className="w-4 h-4 text-[#0D6E6E]" />
           </div>
-          <div className="font-bold text-sm text-[#1A1D1A] mt-1.5">
+          <div className="font-bold text-sm text-[#141414] mt-1.5">
             {status?.csd?.mode || 'TREASURY_SANDBOX_REGISTRY'}
           </div>
-          <p className="text-[11px] text-[#4B524D] mt-1">
+          <p className="text-[11px] text-[#525866] mt-1">
             Real-time SARS Tax Pin, B-BBEE, CIDB & tender defaulter verification gate.
           </p>
         </div>
 
-        <div className="bg-white border-t-4 border-t-[#1A1D1A] border border-[#D4D2C7] rounded-[3px] p-4">
+        <div className="bg-white border-t-4 border-t-[#141414] border border-[#D9DDE2] rounded-[3px] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase text-[#3D423E]">POPIA SA Cloud</span>
-            <Cloud className="w-4 h-4 text-[#005A32]" />
+            <span className="text-[11px] font-bold uppercase text-[#374151]">POPIA SA Cloud</span>
+            <Cloud className="w-4 h-4 text-[#0D6E6E]" />
           </div>
-          <div className="font-bold text-sm text-[#1A1D1A] mt-1.5">
+          <div className="font-bold text-sm text-[#141414] mt-1.5">
             {status?.cloud_residency?.region || 'af-south-1 (Cape Town)'}
           </div>
-          <p className="text-[11px] text-[#4B524D] mt-1">
+          <p className="text-[11px] text-[#525866] mt-1">
             Docker + PostgreSQL 16 DDL + S3 Cape Town encrypted storage ready.
           </p>
         </div>
@@ -122,13 +122,13 @@ export default function IntegrationsConsole({ onRefresh }) {
       {/* Interactive Enterprise Integration Consoles */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 1. National Treasury CSD & SARS Tax Pin Live Verifier */}
-        <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-5 space-y-4">
-          <div className="border-b-2 border-[#005A32] pb-2">
-            <h3 className="font-gov-serif text-base font-black text-[#1A1D1A] flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#005A32]" />
+        <div className="bg-white border border-[#D9DDE2] rounded-[3px] p-5 space-y-4">
+          <div className="border-b-2 border-[#0D6E6E] pb-2">
+            <h3 className="font-gov-serif text-base font-black text-[#141414] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#0D6E6E]" />
               National Treasury CSD & SARS Tax Pin Lookup
             </h3>
-            <p className="text-xs text-[#4B524D] mt-0.5">
+            <p className="text-xs text-[#525866] mt-0.5">
               Query supplier compliance directly before issuing MFMA payment certificates.
             </p>
           </div>
@@ -139,7 +139,7 @@ export default function IntegrationsConsole({ onRefresh }) {
                 key={code}
                 type="button"
                 onClick={() => setCsdInput(code)}
-                className="px-2 py-1 text-[11px] font-mono font-bold bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] rounded-[2px] cursor-pointer"
+                className="px-2 py-1 text-[11px] font-mono font-bold bg-[#F6F7F8] hover:bg-[#EBF6F6] border border-[#D9DDE2] rounded-[2px] cursor-pointer"
               >
                 {code}
               </button>
@@ -152,12 +152,12 @@ export default function IntegrationsConsole({ onRefresh }) {
               value={csdInput}
               onChange={(e) => setCsdInput(e.target.value)}
               placeholder="Enter MAAA supplier number..."
-              className="flex-1 border border-[#B8B6AA] rounded-[2px] px-3 py-2 text-xs font-mono uppercase"
+              className="flex-1 border border-[#C7CDD6] rounded-[2px] px-3 py-2 text-xs font-mono uppercase"
             />
             <button
               type="submit"
               disabled={csdLoading}
-              className="px-4 py-2 bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+              className="px-4 py-2 bg-[#0D6E6E] hover:bg-[#095252] text-white text-xs font-bold rounded-[2px] cursor-pointer"
             >
               {csdLoading ? 'Verifying...' : 'Verify CSD'}
             </button>
@@ -167,8 +167,8 @@ export default function IntegrationsConsole({ onRefresh }) {
             <div
               className={`p-3.5 rounded-[3px] border text-xs space-y-1.5 ${
                 csdResult.error || csdResult.taxComplianceStatus === 'NON_COMPLIANT'
-                  ? 'bg-[#FDF2F2] border-[#E5B4B4] text-[#7F1D1D]'
-                  : 'bg-[#E8F2EC] border-[#B7D6C4] text-[#003D22]'
+                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#7F1D1D]'
+                  : 'bg-[#EBF6F6] border-[#B2DFDB] text-[#095252]'
               }`}
             >
               {csdResult.error ? (
@@ -194,13 +194,13 @@ export default function IntegrationsConsole({ onRefresh }) {
         </div>
 
         {/* 2. Live Meta WhatsApp Cloud API Inbound Webhook Tester */}
-        <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-5 space-y-4">
-          <div className="border-b-2 border-[#005A32] pb-2">
-            <h3 className="font-gov-serif text-base font-black text-[#1A1D1A] flex items-center gap-2">
-              <MessageCircle className="w-4 h-4 text-[#005A32]" />
+        <div className="bg-white border border-[#D9DDE2] rounded-[3px] p-5 space-y-4">
+          <div className="border-b-2 border-[#0D6E6E] pb-2">
+            <h3 className="font-gov-serif text-base font-black text-[#141414] flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-[#0D6E6E]" />
               Meta WhatsApp Cloud API — Inbound Bot Webhook Tester
             </h3>
-            <p className="text-xs text-[#4B524D] mt-0.5">
+            <p className="text-xs text-[#525866] mt-0.5">
               Fires a live payload into <code className="font-mono">POST /api/webhooks/whatsapp</code> to log faults or process resident Crowd-QA replies.
             </p>
           </div>
@@ -215,7 +215,7 @@ export default function IntegrationsConsole({ onRefresh }) {
                 key={preset.label}
                 type="button"
                 onClick={() => setWaText(preset.text)}
-                className="px-2 py-1 text-[11px] font-bold bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] rounded-[2px] cursor-pointer"
+                className="px-2 py-1 text-[11px] font-bold bg-[#F6F7F8] hover:bg-[#EBF6F6] border border-[#D9DDE2] rounded-[2px] cursor-pointer"
               >
                 {preset.label}
               </button>
@@ -229,26 +229,26 @@ export default function IntegrationsConsole({ onRefresh }) {
                 value={waName}
                 onChange={(e) => setWaName(e.target.value)}
                 placeholder="Resident Name"
-                className="border border-[#B8B6AA] rounded-[2px] px-2.5 py-1.5 text-xs"
+                className="border border-[#C7CDD6] rounded-[2px] px-2.5 py-1.5 text-xs"
               />
               <input
                 type="text"
                 value={waFrom}
                 onChange={(e) => setWaFrom(e.target.value)}
                 placeholder="WhatsApp Phone"
-                className="border border-[#B8B6AA] rounded-[2px] px-2.5 py-1.5 text-xs font-mono"
+                className="border border-[#C7CDD6] rounded-[2px] px-2.5 py-1.5 text-xs font-mono"
               />
             </div>
             <input
               type="text"
               value={waText}
               onChange={(e) => setWaText(e.target.value)}
-              className="w-full border border-[#B8B6AA] rounded-[2px] px-3 py-2 text-xs"
+              className="w-full border border-[#C7CDD6] rounded-[2px] px-3 py-2 text-xs"
             />
             <button
               type="submit"
               disabled={waSending}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0D6E6E] hover:bg-[#095252] text-white text-xs font-bold rounded-[2px] cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {waSending ? 'Processing Webhook...' : 'Send Inbound WhatsApp Webhook'}
@@ -259,8 +259,8 @@ export default function IntegrationsConsole({ onRefresh }) {
             <div
               className={`p-3 rounded-[3px] border text-xs flex items-start gap-2 ${
                 waResponse.error
-                  ? 'bg-[#FDF2F2] border-[#E5B4B4] text-[#7F1D1D]'
-                  : 'bg-[#E8F2EC] border-[#B7D6C4] text-[#003D22]'
+                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#7F1D1D]'
+                  : 'bg-[#EBF6F6] border-[#B2DFDB] text-[#095252]'
               }`}
             >
               {waResponse.error ? (
@@ -280,27 +280,27 @@ export default function IntegrationsConsole({ onRefresh }) {
       </div>
 
       {/* South African Cloud & Deployment Readiness Checklist */}
-      <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-5">
-        <h3 className="font-gov-serif text-sm font-black text-[#1A1D1A] flex items-center gap-2 mb-3">
-          <Server className="w-4 h-4 text-[#005A32]" />
+      <div className="bg-white border border-[#D9DDE2] rounded-[3px] p-5">
+        <h3 className="font-gov-serif text-sm font-black text-[#141414] flex items-center gap-2 mb-3">
+          <Server className="w-4 h-4 text-[#0D6E6E]" />
           Production South African Cloud & SITA Deployment Artifacts Included
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 bg-[#F4F4EF] border border-[#D4D2C7] rounded-[2px]">
-            <div className="font-mono font-bold text-[#005A32]">Dockerfile & docker-compose.yml</div>
-            <p className="text-[#4B524D] mt-1">Non-root Node 24 + PostgreSQL 16 stack pinned to Africa/Johannesburg (SAST).</p>
+          <div className="p-3 bg-[#F6F7F8] border border-[#D9DDE2] rounded-[2px]">
+            <div className="font-mono font-bold text-[#0D6E6E]">Dockerfile & docker-compose.yml</div>
+            <p className="text-[#525866] mt-1">Non-root Node 24 + PostgreSQL 16 stack pinned to Africa/Johannesburg (SAST).</p>
           </div>
-          <div className="p-3 bg-[#F4F4EF] border border-[#D4D2C7] rounded-[2px]">
-            <div className="font-mono font-bold text-[#005A32]">server/storage/postgresSchema.sql</div>
-            <p className="text-[#4B524D] mt-1">Complete relational DDL for AWS Cape Town RDS (`af-south-1`) or Azure SA North.</p>
+          <div className="p-3 bg-[#F6F7F8] border border-[#D9DDE2] rounded-[2px]">
+            <div className="font-mono font-bold text-[#0D6E6E]">server/storage/postgresSchema.sql</div>
+            <p className="text-[#525866] mt-1">Complete relational DDL for AWS Cape Town RDS (`af-south-1`) or Azure SA North.</p>
           </div>
-          <div className="p-3 bg-[#F4F4EF] border border-[#D4D2C7] rounded-[2px]">
-            <div className="font-mono font-bold text-[#005A32]">.env.example</div>
-            <p className="text-[#4B524D] mt-1">Drop-in keys for Entra ID SSO, Meta WhatsApp Cloud API, National Treasury CSD & KMS S3.</p>
+          <div className="p-3 bg-[#F6F7F8] border border-[#D9DDE2] rounded-[2px]">
+            <div className="font-mono font-bold text-[#0D6E6E]">.env.example</div>
+            <p className="text-[#525866] mt-1">Drop-in keys for Entra ID SSO, Meta WhatsApp Cloud API, National Treasury CSD & KMS S3.</p>
           </div>
-          <div className="p-3 bg-[#F4F4EF] border border-[#D4D2C7] rounded-[2px]">
-            <div className="font-mono font-bold text-[#005A32]">Real Backend JWT RBAC</div>
-            <p className="text-[#4B524D] mt-1">Server rejects HTTP 403 if a Dispatch Officer attempts to approve an MFMA payout.</p>
+          <div className="p-3 bg-[#F6F7F8] border border-[#D9DDE2] rounded-[2px]">
+            <div className="font-mono font-bold text-[#0D6E6E]">Real Backend JWT RBAC</div>
+            <p className="text-[#525866] mt-1">Server rejects HTTP 403 if a Dispatch Officer attempts to approve an MFMA payout.</p>
           </div>
         </div>
       </div>

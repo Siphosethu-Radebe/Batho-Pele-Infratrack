@@ -244,12 +244,12 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
   return (
     <div className="space-y-5">
       {/* Authentic gov.za Citizen Services Section Header */}
-      <div className="border-b-2 border-[#005A32] pb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="border-b-2 border-[#0D6E6E] pb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#005A32]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#0D6E6E]">
             Services for Residents • POPIA Protected • Zero App Download
           </div>
-          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#005A32] tracking-tight">
+          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#0D6E6E] tracking-tight">
             Report Municipal Faults, Track Case Numbers &amp; Verify Repair Quality
           </h1>
           <p className="text-xs text-[#444444] max-w-2xl">
@@ -258,15 +258,15 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
         </div>
 
         <div className="grid grid-cols-3 gap-2 shrink-0">
-          <div className="bg-[#F7F7F5] px-3 py-2 border border-[#CCCCCC] text-center">
-            <div className="font-mono text-lg font-black text-[#005A32]">{stats.total_verified_fixes || 0}</div>
+          <div className="bg-[#F6F7F8] px-3 py-2 border border-[#D9DDE2] text-center">
+            <div className="font-mono text-lg font-black text-[#0D6E6E]">{stats.total_verified_fixes || 0}</div>
             <div className="text-[10px] text-[#555555] font-bold uppercase">Verified Fixes</div>
           </div>
-          <div className="bg-[#F7F7F5] px-3 py-2 border border-[#CCCCCC] text-center">
-            <div className="font-mono text-lg font-black text-[#8A6808]">{stats.total_crowd_confirmations || 0}</div>
+          <div className="bg-[#F6F7F8] px-3 py-2 border border-[#D9DDE2] text-center">
+            <div className="font-mono text-lg font-black text-[#0D6E6E]">{stats.total_crowd_confirmations || 0}</div>
             <div className="text-[10px] text-[#555555] font-bold uppercase">Resident QA</div>
           </div>
-          <div className="bg-[#F7F7F5] px-3 py-2 border border-[#CCCCCC] text-center">
+          <div className="bg-[#F6F7F8] px-3 py-2 border border-[#D9DDE2] text-center">
             <div className="font-mono text-lg font-black text-[#222222]">{stats.total_residents_engaged || 0}</div>
             <div className="text-[10px] text-[#555555] font-bold uppercase">Voices Merged</div>
           </div>
@@ -274,7 +274,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
       </div>
 
       {/* Quick Live Case Number Tracker Bar (always accessible at top of Resident Portal) */}
-      <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-4 space-y-3">
+      <div className="bg-white border border-[#D9DDE2] rounded-[3px] p-4 space-y-3">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -282,7 +282,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
           }}
           className="flex flex-col sm:flex-row sm:items-center gap-2.5"
         >
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[#005A32] uppercase tracking-wide shrink-0">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#0D6E6E] uppercase tracking-wide shrink-0">
             <FileCheck2 className="w-4 h-4" />
             <span>Track My Case Number:</span>
           </div>
@@ -292,18 +292,18 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               value={trackInput}
               onChange={(e) => setTrackInput(e.target.value)}
               placeholder="Enter Case # (e.g. BP-2026-W18-1012 or BP-2026-W31-1001)"
-              className="flex-1 border border-[#B8B6AA] rounded-[2px] px-3 py-1.5 text-xs font-mono uppercase focus:outline-none focus:border-[#005A32]"
+              className="flex-1 border border-[#C7CDD6] rounded-[2px] px-3 py-1.5 text-xs font-mono uppercase focus:outline-none focus:border-[#0D6E6E]"
             />
             <button
               type="submit"
               disabled={trackLoading}
-              className="px-4 py-1.5 bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-bold rounded-[2px] cursor-pointer shrink-0"
+              className="px-4 py-1.5 bg-[#0D6E6E] hover:bg-[#095252] text-white text-xs font-bold rounded-[2px] cursor-pointer shrink-0"
             >
               {trackLoading ? 'Looking up...' : 'Track Case'}
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-[#636965] font-semibold">
+            <span className="text-[#6B7280] font-semibold">
               {myCases.length > 0 ? 'My Cases:' : 'Sample Cases:'}
             </span>
             {(myCases.length > 0 ? myCases : ['BP-2026-W31-1001', 'BP-2026-W18-1012']).map((sample) => (
@@ -313,8 +313,8 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                 onClick={() => handleTrackCase(sample)}
                 className={`font-mono text-[10px] font-bold px-2 py-1 border rounded-[2px] cursor-pointer ${
                   myCases.includes(sample)
-                    ? 'bg-[#E8F2EC] hover:bg-[#D4E9DC] text-[#005A32] border-[#005A32]'
-                    : 'bg-[#F4F4EF] hover:bg-[#E8F2EC] border-[#D4D2C7]'
+                    ? 'bg-[#EBF6F6] hover:bg-[#D5ECEC] text-[#0D6E6E] border-[#0D6E6E]'
+                    : 'bg-[#F6F7F8] hover:bg-[#EBF6F6] border-[#D9DDE2]'
                 }`}
               >
                 {sample}
@@ -324,7 +324,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
         </form>
 
         {trackError && (
-          <div className="p-2.5 bg-[#FDF2F2] border border-[#E5B4B4] text-[#7F1D1D] text-xs font-semibold rounded-[2px]">
+          <div className="p-2.5 bg-[#FEF2F2] border border-[#FECACA] text-[#7F1D1D] text-xs font-semibold rounded-[2px]">
             {trackError}
           </div>
         )}
@@ -348,25 +348,25 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
           ];
 
           return (
-            <div className="bg-[#F4F4EF] border-2 border-[#005A32] rounded-[3px] p-4 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D4D2C7] pb-2.5">
+            <div className="bg-[#F6F7F8] border-2 border-[#0D6E6E] rounded-[3px] p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D9DDE2] pb-2.5">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-black text-[#005A32]">{trackedCase.case_number}</span>
-                    <span className="font-mono text-[11px] text-[#636965]">({trackedCase.id})</span>
+                    <span className="font-mono text-sm font-black text-[#0D6E6E]">{trackedCase.case_number}</span>
+                    <span className="font-mono text-[11px] text-[#6B7280]">({trackedCase.id})</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-[2px] border ${(PUBLIC_STATUS_BADGE[trackedCase.public_status] || PUBLIC_STATUS_BADGE.REPORTED).cls}`}>
                       {(PUBLIC_STATUS_BADGE[trackedCase.public_status] || PUBLIC_STATUS_BADGE.REPORTED).label}
                     </span>
                   </div>
-                  <div className="text-sm font-extrabold text-[#1A1D1A] mt-0.5">{trackedCase.title}</div>
-                  <div className="text-xs text-[#4B524D]">
+                  <div className="text-sm font-extrabold text-[#141414] mt-0.5">{trackedCase.title}</div>
+                  <div className="text-xs text-[#525866]">
                     Ward {trackedCase.ward_number} ({trackedCase.ward_name}) • {trackedCase.street_address} • 👥 {trackedCase.resident_reports_count} residents affected
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setTrackedCase(null)}
-                  className="p-1 text-[#4B524D] hover:text-[#1A1D1A] cursor-pointer"
+                  className="p-1 text-[#525866] hover:text-[#141414] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -381,12 +381,12 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                       key={s.num}
                       className={`p-2.5 rounded-[2px] border text-xs ${
                         done
-                          ? 'bg-[#E8F2EC] border-[#005A32] text-[#003D22]'
-                          : 'bg-white border-[#D4D2C7] text-[#636965]'
+                          ? 'bg-[#EBF6F6] border-[#0D6E6E] text-[#095252]'
+                          : 'bg-white border-[#D9DDE2] text-[#6B7280]'
                       }`}
                     >
                       <div className="font-extrabold flex items-center gap-1.5">
-                        <span className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-mono ${done ? 'bg-[#005A32] text-white' : 'bg-[#E5E5DF] text-[#4B524D]'}`}>
+                        <span className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-mono ${done ? 'bg-[#0D6E6E] text-white' : 'bg-[#E2E6EC] text-[#525866]'}`}>
                           {s.num}
                         </span>
                         <span>{s.label}</span>
@@ -400,21 +400,21 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               {(trackedCase.resident_photo_url || trackedCase.before_photo_url || trackedCase.after_photo_url) && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                   {trackedCase.resident_photo_url && (
-                    <div className="bg-white border border-[#D4D2C7] rounded-[2px] overflow-hidden">
+                    <div className="bg-white border border-[#D9DDE2] rounded-[2px] overflow-hidden">
                       <img src={trackedCase.resident_photo_url} alt="Citizen photo" className="w-full h-28 object-cover" />
-                      <div className="text-[10px] font-bold text-center py-1 bg-[#F4F4EF] text-[#1A1D1A]">CITIZEN PHOTO</div>
+                      <div className="text-[10px] font-bold text-center py-1 bg-[#F6F7F8] text-[#141414]">CITIZEN PHOTO</div>
                     </div>
                   )}
                   {trackedCase.before_photo_url && (
-                    <div className="bg-white border border-[#D4D2C7] rounded-[2px] overflow-hidden">
+                    <div className="bg-white border border-[#D9DDE2] rounded-[2px] overflow-hidden">
                       <img src={trackedCase.before_photo_url} alt="Before repair" className="w-full h-28 object-cover" />
                       <div className="text-[10px] font-bold text-center py-1 bg-amber-100 text-amber-900">BEFORE REPAIR</div>
                     </div>
                   )}
                   {trackedCase.after_photo_url && (
-                    <div className="bg-white border border-[#D4D2C7] rounded-[2px] overflow-hidden">
+                    <div className="bg-white border border-[#D9DDE2] rounded-[2px] overflow-hidden">
                       <img src={trackedCase.after_photo_url} alt="After repair" className="w-full h-28 object-cover" />
-                      <div className="text-[10px] font-bold text-center py-1 bg-[#E8F2EC] text-[#005A32]">AFTER REPAIR</div>
+                      <div className="text-[10px] font-bold text-center py-1 bg-[#EBF6F6] text-[#0D6E6E]">AFTER REPAIR</div>
                     </div>
                   )}
                 </div>
@@ -522,17 +522,17 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                   <div
                     key={item.id}
                     className={`gov-3d-card bg-white border overflow-hidden flex flex-col justify-between ${
-                      item.resident_qa_status === 'DISPUTED' ? 'border-[#A61C1C]' : 'border-[#CCCCCC]'
+                      item.resident_qa_status === 'DISPUTED' ? 'border-[#C81E1E]' : 'border-[#D9DDE2]'
                     }`}
                   >
                     <div>
-                      <div className="px-4 py-3 bg-[#F7F7F5] border-b border-[#CCCCCC] flex items-center justify-between gap-2">
+                      <div className="px-4 py-3 bg-[#F6F7F8] border-b border-[#D9DDE2] flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#005A32]">{item.case_number || item.id}</span>
+                          <span className="font-mono text-xs font-bold text-[#0D6E6E]">{item.case_number || item.id}</span>
                           <span className={`text-[10px] px-2 py-0.5 border ${st.cls}`}>{st.label}</span>
                         </div>
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#444444]">
-                          <Users className="w-3.5 h-3.5 text-[#005A32]" />
+                          <Users className="w-3.5 h-3.5 text-[#0D6E6E]" />
                           {item.resident_reports_count} affected
                         </span>
                       </div>
@@ -742,31 +742,31 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
             </div>
 
             {/* Optional Citizen Photo Upload / Camera Capture */}
-            <div className="bg-[#F4F4EF] border border-[#D4D2C7] rounded-[3px] p-3 space-y-2">
+            <div className="bg-[#F6F7F8] border border-[#D9DDE2] rounded-[3px] p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#1A1D1A] flex items-center gap-1.5">
-                  <Camera className="w-4 h-4 text-[#005A32]" />
+                <span className="text-xs font-bold text-[#141414] flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-[#0D6E6E]" />
                   Take or Attach Photo of Fault
                 </span>
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-white border border-[#D4D2C7] text-[#4B524D] rounded-[2px]">
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-white border border-[#D9DDE2] text-[#525866] rounded-[2px]">
                   Optional
                 </span>
               </div>
 
               {residentPhoto ? (
-                <div className="relative rounded-[3px] overflow-hidden border border-[#005A32] bg-slate-900 max-h-48">
+                <div className="relative rounded-[3px] overflow-hidden border border-[#0D6E6E] bg-slate-900 max-h-48">
                   <img src={residentPhoto} alt="Resident fault preview" className="w-full h-44 object-cover" />
                   <button
                     type="button"
                     onClick={() => setResidentPhoto(null)}
-                    className="absolute top-2 right-2 bg-[#1A1D1A]/85 hover:bg-[#A61C1C] text-white text-[10px] font-bold px-2 py-1 rounded-[2px] inline-flex items-center gap-1 cursor-pointer"
+                    className="absolute top-2 right-2 bg-[#141414]/85 hover:bg-[#C81E1E] text-white text-[10px] font-bold px-2 py-1 rounded-[2px] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <X className="w-3 h-3" /> Remove Photo
                   </button>
                 </div>
               ) : (
-                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[#B8B6AA] hover:border-[#005A32] bg-white rounded-[3px] py-3 px-4 cursor-pointer transition text-xs font-semibold text-[#3D423E]">
-                  <Camera className="w-4 h-4 text-[#005A32]" />
+                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[#C7CDD6] hover:border-[#0D6E6E] bg-white rounded-[3px] py-3 px-4 cursor-pointer transition text-xs font-semibold text-[#374151]">
+                  <Camera className="w-4 h-4 text-[#0D6E6E]" />
                   <span>Tap to Take a Photo or Choose Image (Skip if on low data)</span>
                   <input
                     type="file"
@@ -804,10 +804,10 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               <div
                 className={`p-4 rounded-[3px] border-2 text-xs space-y-2.5 ${
                   reportResult.error
-                    ? 'bg-[#FDF2F2] border-[#A61C1C] text-[#7F1D1D]'
+                    ? 'bg-[#FEF2F2] border-[#C81E1E] text-[#7F1D1D]'
                     : reportResult.merged
-                    ? 'bg-[#FFF9E6] border-[#C59B27] text-[#5C4300]'
-                    : 'bg-[#E8F2EC] border-[#005A32] text-[#003D22]'
+                    ? 'bg-[#F6F7F8] border-[#0D6E6E] text-[#141414]'
+                    : 'bg-[#EBF6F6] border-[#0D6E6E] text-[#095252]'
                 }`}
               >
                 {reportResult.error ? (
@@ -817,9 +817,9 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 font-extrabold text-sm">
                         {reportResult.merged ? (
-                          <GitMerge className="w-4 h-4 text-[#8A6808]" />
+                          <GitMerge className="w-4 h-4 text-[#0D6E6E]" />
                         ) : (
-                          <CheckCircle2 className="w-4 h-4 text-[#005A32]" />
+                          <CheckCircle2 className="w-4 h-4 text-[#0D6E6E]" />
                         )}
                         <span>
                           {reportResult.merged
@@ -833,15 +833,15 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                     </div>
 
                     {/* Prominent Case Number Receipt Box */}
-                    <div className="bg-white border-2 border-dashed border-[#005A32] rounded-[3px] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="bg-white border-2 border-dashed border-[#0D6E6E] rounded-[3px] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#4B524D]">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#525866]">
                           Your Official Case Number
                         </div>
-                        <div className="font-mono text-lg sm:text-xl font-black text-[#005A32] tracking-tight">
+                        <div className="font-mono text-lg sm:text-xl font-black text-[#0D6E6E] tracking-tight">
                           {reportResult.case_number || reportResult.work_order?.case_number}
                         </div>
-                        <div className="font-mono text-[10px] text-[#636965]">
+                        <div className="font-mono text-[10px] text-[#6B7280]">
                           Work Order: {reportResult.work_order?.id} • Affected Residents: {reportResult.work_order?.resident_reports_count} • Priority: {reportResult.work_order?.priority}
                         </div>
                       </div>
@@ -850,15 +850,15 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                         <button
                           type="button"
                           onClick={() => handleCopyCaseNumber(reportResult.case_number || reportResult.work_order?.case_number)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F4F4EF] hover:bg-[#E8F2EC] text-[#1A1D1A] border border-[#B8B6AA] rounded-[2px] text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F6F7F8] hover:bg-[#EBF6F6] text-[#141414] border border-[#C7CDD6] rounded-[2px] text-[11px] font-bold cursor-pointer"
                         >
-                          {copiedCase ? <Check className="w-3.5 h-3.5 text-[#005A32]" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedCase ? <Check className="w-3.5 h-3.5 text-[#0D6E6E]" /> : <Copy className="w-3.5 h-3.5" />}
                           {copiedCase ? 'Copied!' : 'Copy Case #'}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleTrackCase(reportResult.case_number || reportResult.work_order?.case_number)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#005A32] hover:bg-[#003D22] text-white rounded-[2px] text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0D6E6E] hover:bg-[#095252] text-white rounded-[2px] text-[11px] font-bold cursor-pointer"
                         >
                           <FileCheck2 className="w-3.5 h-3.5" />
                           Track Live
@@ -869,7 +869,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                           )}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#25D366] text-[#1A1D1A] rounded-[2px] text-[11px] font-extrabold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#25D366] text-[#141414] rounded-[2px] text-[11px] font-extrabold"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           Save to WhatsApp
@@ -877,14 +877,14 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                       </div>
                     </div>
 
-                    <p className="text-[#3D423E]">{reportResult.message}</p>
+                    <p className="text-[#374151]">{reportResult.message}</p>
                   </>
                 )}
               </div>
             )}
 
-            <label className="flex items-start gap-2 text-[11px] text-[#3D423E] bg-[#F4F4EF] border border-[#D4D2C7] p-2.5 rounded-[2px] cursor-pointer">
-              <input required type="checkbox" defaultChecked className="mt-0.5 accent-[#005A32]" />
+            <label className="flex items-start gap-2 text-[11px] text-[#374151] bg-[#F6F7F8] border border-[#D9DDE2] p-2.5 rounded-[2px] cursor-pointer">
+              <input required type="checkbox" defaultChecked className="mt-0.5 accent-[#0D6E6E]" />
               <span>
                 <b>POPIA Consent (Act 4 of 2013):</b> I consent to my mobile number being used solely for municipal WhatsApp service-delivery updates. Phone numbers are automatically masked in public records.
               </span>
@@ -893,7 +893,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
             <button
               type="submit"
               disabled={reportSubmitting}
-              className="w-full py-3 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 rounded-[2px] bg-[#0D6E6E] hover:bg-[#095252] text-white text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer"
             >
               <Send className="w-4 h-4" />
               {reportSubmitting ? 'Checking 50m Duplicates...' : 'Submit Resident Report'}
@@ -915,18 +915,18 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                       key={hot.id}
                       type="button"
                       onClick={() => handleTrackCase(hot.case_number || hot.id)}
-                      className="w-full text-left p-3 rounded-[3px] bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] text-xs transition cursor-pointer"
+                      className="w-full text-left p-3 rounded-[3px] bg-[#F6F7F8] hover:bg-[#EBF6F6] border border-[#D9DDE2] text-xs transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-[#005A32]">{hot.case_number || hot.id}</span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-[#FFF9E6] border border-[#C59B27] text-[#5C4300] font-bold text-[10px]">
+                        <span className="font-mono font-bold text-[#0D6E6E]">{hot.case_number || hot.id}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-[#F6F7F8] border border-[#0D6E6E] text-[#141414] font-bold text-[10px]">
                           <Users className="w-3 h-3" /> {hot.resident_reports_count} Residents
                         </span>
                       </div>
-                      <div className="font-bold text-[#1A1D1A] mt-1">{hot.title}</div>
-                      <div className="text-[11px] text-[#4B524D] mt-0.5 flex items-center justify-between">
+                      <div className="font-bold text-[#141414] mt-1">{hot.title}</div>
+                      <div className="text-[11px] text-[#525866] mt-0.5 flex items-center justify-between">
                         <span>Ward {hot.ward_number} • {hot.street_address}</span>
-                        <span className="font-bold text-[#005A32] underline">Track →</span>
+                        <span className="font-bold text-[#0D6E6E] underline">Track →</span>
                       </div>
                     </button>
                   ))}
@@ -939,12 +939,12 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
       {/* TAB 3: ALL WARD REPORTED CASES & PROOF-OF-DELIVERY GALLERY */}
       {tab === 'WARD_PROOF' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-[3px] border border-[#D4D2C7] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-[3px] border border-[#D9DDE2] p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-gov-serif text-sm font-black text-[#1A1D1A]">
+              <h2 className="font-gov-serif text-sm font-black text-[#141414]">
                 All Ward Reported Cases & Verified Proof-of-Delivery ({wardBrowseItems.length})
               </h2>
-              <p className="text-xs text-[#4B524D]">
+              <p className="text-xs text-[#525866]">
                 Browse every open, in-progress, and verified fixed case in your ward — click any case to open its live 4-step tracker.
               </p>
             </div>
@@ -956,13 +956,13 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                   value={searchRef}
                   onChange={(e) => setSearchRef(e.target.value)}
                   placeholder="Case # or street..."
-                  className="pl-8 pr-3 py-1.5 rounded-[2px] border border-[#B8B6AA] text-xs w-44"
+                  className="pl-8 pr-3 py-1.5 rounded-[2px] border border-[#C7CDD6] text-xs w-44"
                 />
               </div>
               <select
                 value={galleryStatusFilter}
                 onChange={(e) => setGalleryStatusFilter(e.target.value)}
-                className="rounded-[2px] border border-[#B8B6AA] px-2.5 py-1.5 text-xs bg-white font-semibold"
+                className="rounded-[2px] border border-[#C7CDD6] px-2.5 py-1.5 text-xs bg-white font-semibold"
               >
                 <option value="ALL">All Ward Cases</option>
                 <option value="ACTIVE">Open / In Progress</option>
@@ -971,7 +971,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               <select
                 value={selectedWard}
                 onChange={(e) => setSelectedWard(e.target.value)}
-                className="rounded-[2px] border border-[#B8B6AA] px-2.5 py-1.5 text-xs bg-white"
+                className="rounded-[2px] border border-[#C7CDD6] px-2.5 py-1.5 text-xs bg-white"
               >
                 <option value="ALL">All Wards</option>
                 {wards.map((w) => (
@@ -987,17 +987,17 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
             {wardBrowseItems.map((item) => {
               const st = PUBLIC_STATUS_BADGE[item.public_status] || PUBLIC_STATUS_BADGE.REPORTED;
               return (
-                <div key={item.id} className="bg-white rounded-[3px] border border-[#D4D2C7] overflow-hidden flex flex-col justify-between">
+                <div key={item.id} className="bg-white rounded-[3px] border border-[#D9DDE2] overflow-hidden flex flex-col justify-between">
                   <div>
-                    <div className="px-4 py-2.5 bg-[#F4F4EF] border-b border-[#D4D2C7] flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-extrabold text-[#005A32]">
+                    <div className="px-4 py-2.5 bg-[#F6F7F8] border-b border-[#D9DDE2] flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-extrabold text-[#0D6E6E]">
                         {item.case_number || item.id}
                       </span>
                       <span className={`text-[10px] px-2 py-0.5 rounded-[2px] border ${st.cls}`}>{st.label}</span>
                     </div>
 
                     {(item.before_photo_url || item.after_photo_url || item.resident_photo_url) && (
-                      <div className="grid grid-cols-2 gap-1 p-2 bg-[#F4F4EF]">
+                      <div className="grid grid-cols-2 gap-1 p-2 bg-[#F6F7F8]">
                         <img
                           src={item.before_photo_url || item.resident_photo_url}
                           alt="Before / Reported"
@@ -1006,7 +1006,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                         {item.after_photo_url ? (
                           <img src={item.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded-[2px]" />
                         ) : (
-                          <div className="w-full aspect-[16/10] rounded-[2px] bg-white border border-dashed border-[#B8B6AA] flex items-center justify-center text-[10px] font-bold text-[#636965] text-center p-2">
+                          <div className="w-full aspect-[16/10] rounded-[2px] bg-white border border-dashed border-[#C7CDD6] flex items-center justify-center text-[10px] font-bold text-[#6B7280] text-center p-2">
                             Awaiting Verified Fix Photo
                           </div>
                         )}
@@ -1018,25 +1018,25 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                         <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] border ${CATEGORY_META[item.category]?.bgClass}`}>
                           {CATEGORY_META[item.category]?.label}
                         </span>
-                        <span className="text-[11px] font-bold text-[#4B524D]">Ward {item.ward_number}</span>
+                        <span className="text-[11px] font-bold text-[#525866]">Ward {item.ward_number}</span>
                       </div>
-                      <h3 className="font-extrabold text-[#1A1D1A] text-sm">{item.title}</h3>
-                      <p className="text-[11px] text-[#4B524D]">{item.street_address}, {item.suburb}</p>
-                      <div className="pt-2 flex items-center justify-between text-[11px] text-[#4B524D] border-t border-[#E5E5DF]">
-                        <span className="flex items-center gap-1 font-semibold text-[#005A32]">
+                      <h3 className="font-extrabold text-[#141414] text-sm">{item.title}</h3>
+                      <p className="text-[11px] text-[#525866]">{item.street_address}, {item.suburb}</p>
+                      <div className="pt-2 flex items-center justify-between text-[11px] text-[#525866] border-t border-[#E2E6EC]">
+                        <span className="flex items-center gap-1 font-semibold text-[#0D6E6E]">
                           <Users className="w-3.5 h-3.5" /> {item.resident_reports_count} affected
                         </span>
-                        <span className="flex items-center gap-1 font-mono text-[#636965]">
+                        <span className="flex items-center gap-1 font-mono text-[#6B7280]">
                           <Clock className="w-3 h-3" /> {formatTimeAgo(item.verified_at || item.created_at)}
                         </span>
                       </div>
                     </div>
                   </div>
-                  <div className="px-4 py-2.5 bg-[#F4F4EF] border-t border-[#D4D2C7] flex items-center justify-between gap-2">
+                  <div className="px-4 py-2.5 bg-[#F6F7F8] border-t border-[#D9DDE2] flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => handleTrackCase(item.case_number || item.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] text-white text-[11px] font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#0D6E6E] hover:bg-[#095252] text-white text-[11px] font-bold cursor-pointer"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
                       Track Live
@@ -1045,7 +1045,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                       href={buildPublicShareLink(item)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#25D366] text-[#1A1D1A] text-[11px] font-extrabold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#25D366] text-[#141414] text-[11px] font-extrabold"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       Share

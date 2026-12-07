@@ -4,8 +4,8 @@
   "description": "South African municipal infrastructure contractor verification, 20m GPS photo proof, and MFMA SLA enforcement.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#005A32",
-  "theme_color": "#005A32",
+  "background_color": "#141414",
+  "theme_color": "#141414",
   "orientation": "portrait-primary",
   "icons": [
     {
