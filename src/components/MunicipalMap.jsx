@@ -240,12 +240,12 @@ export default function MunicipalMap({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-white border border-[#CCCCCC] overflow-hidden flex flex-col">
+      <div className="px-4 py-2.5 border-b-2 border-[#005A32] bg-[#F7F7F5] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-emerald-700" />
-          <h2 className="text-sm font-bold text-slate-900">District & SOE Contractor Map</h2>
-          <span className="text-[11px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded hidden sm:inline">
+          <Layers className="w-4 h-4 text-[#005A32]" />
+          <h2 className="text-sm font-bold text-[#005A32]">District &amp; SOE Operations Map</h2>
+          <span className="text-[11px] font-mono text-[#005A32] bg-[#EBF3EE] border border-[#B7D6C4] px-2 py-0.5 hidden sm:inline">
             20m Strict GPS Geofence
           </span>
         </div>
@@ -262,14 +262,14 @@ export default function MunicipalMap({
               key={btn.id}
               type="button"
               onClick={() => setCategoryFilter(btn.id)}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-bold transition cursor-pointer border ${
                 categoryFilter === btn.id
                   ? btn.danger
-                    ? 'bg-red-600 text-white shadow-xs'
-                    : 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-[#A61C1C] text-white border-[#A61C1C]'
+                    : 'bg-[#005A32] text-white border-[#005A32]'
                   : btn.danger
-                  ? 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
-                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                  ? 'bg-[#FDF2F2] text-[#A61C1C] hover:bg-[#FADDDD] border-[#E5B4B4]'
+                  : 'bg-white text-[#333333] hover:bg-[#EBF3EE] border-[#CCCCCC]'
               }`}
             >
               {btn.label}

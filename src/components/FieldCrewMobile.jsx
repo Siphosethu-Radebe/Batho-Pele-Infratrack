@@ -641,11 +641,11 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                       <button
                         type="button"
                         onClick={startLiveCamera}
-                        className={`w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer ${
+                        className={`w-full py-3 bg-[#005A32] hover:bg-[#00351D] text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer ${
                           lang === 'ICONS' ? 'text-base' : 'text-xs'
                         }`}
                       >
-                        <Camera className="w-4 h-4 text-emerald-400" />
+                        <Camera className="w-4 h-4 text-[#FFB81C]" />
                         {t.openCamera}
                       </button>
                       {cameraError && (

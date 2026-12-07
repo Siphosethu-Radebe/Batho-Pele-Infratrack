@@ -46,9 +46,10 @@ export default function ExecutiveDashboard({
   whatsappNotifications = [],
   auditLogs,
   activeRole,
+  initialSearch = '',
   onRefresh,
 }) {
-  const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT
+  const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT | INTEGRATIONS
   const [clientEntityFilter, setClientEntityFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [verifyModalOrderId, setVerifyModalOrderId] = useState(null);
@@ -58,7 +59,10 @@ export default function ExecutiveDashboard({
   const [mayCoBriefOpen, setMayCoBriefOpen] = useState(false);
   const [verifyingCsdId, setVerifyingCsdId] = useState(null);
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  React.useEffect(() => {
+    if (initialSearch) setSearch(initialSearch);
+  }, [initialSearch]);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [wardFilter, setWardFilter] = useState('ALL');
   const [quickAssigningId, setQuickAssigningId] = useState(null);
@@ -104,18 +108,14 @@ export default function ExecutiveDashboard({
 
   return (
     <div className="space-y-5">
-      {/* Official Breadcrumb & Departmental Action Strip */}
-      <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Official gov.za Section Heading & Actions */}
+      <div className="border-b-2 border-[#005A32] pb-3.5 flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#005A32] uppercase tracking-wider">
-            <Building2 className="w-3.5 h-3.5" />
-            <span>Home / PMU & Finance Gate / Contractor Proof-of-Work</span>
-          </div>
-          <h1 className="font-gov-serif text-lg sm:text-xl font-black text-[#1A1D1A] mt-1">
-            District Municipality & SOE Subcontractor Verification Register
+          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#005A32]">
+            Municipal &amp; SOE Contractor Proof-of-Work Register
           </h1>
-          <p className="text-xs text-[#4B524D] mt-0.5">
-            Plugs alongside SAP / Sebata / mSCOA • Enforces 20m GPS lock, CSD Tax Pin compliance, and 10% Defects Retention before EFT release.
+          <p className="text-xs text-[#444444] mt-1">
+            External Contractor Verification &amp; SLA Enforcement • Plugs alongside SAP / Sebata / mSCOA • 20m GPS Geofence &amp; 10% Retention Gate.
           </p>
         </div>
 
@@ -430,19 +430,19 @@ export default function ExecutiveDashboard({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse border border-[#CCCCCC]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-4">Job Card & Entity</th>
-                    <th className="py-2.5 px-3">Ward & Corridor</th>
+                  <tr className="bg-[#005A32] text-white border-b-2 border-[#C89B3C] text-[11px] font-bold uppercase tracking-wider">
+                    <th className="py-2.5 px-4">Job Card &amp; Case #</th>
+                    <th className="py-2.5 px-3">Ward &amp; Corridor</th>
                     <th className="py-2.5 px-3">Subcontractor / CSD</th>
-                    <th className="py-2.5 px-3">20m GPS & Time</th>
-                    <th className="py-2.5 px-3">Status & Certificate</th>
+                    <th className="py-2.5 px-3">20m GPS &amp; Time</th>
+                    <th className="py-2.5 px-3">Status &amp; Certificate</th>
                     <th className="py-2.5 px-3 text-right">Claim / Est.</th>
                     <th className="py-2.5 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#DDDDD6] text-xs">
                   {filteredOrders.map((wo) => {
                     const cat = CATEGORY_META[wo.category] || {};
                     const st = STATUS_META[wo.status] || {};
@@ -565,7 +565,7 @@ export default function ExecutiveDashboard({
                               e.stopPropagation();
                               setVerifyModalOrderId(wo.id);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#005A32] hover:bg-[#00351D] text-white text-[11px] font-bold cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             Inspect
@@ -801,10 +801,10 @@ export default function ExecutiveDashboard({
               </a>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-left border-collapse text-xs border border-[#CCCCCC]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                    <th className="py-2.5 px-4">Ward & Municipality</th>
+                  <tr className="bg-[#005A32] text-white border-b-2 border-[#C89B3C] text-[11px] font-bold uppercase">
+                    <th className="py-2.5 px-4">Ward &amp; Municipality</th>
                     <th className="py-2.5 px-3">Ward Councillor (WhatsApp)</th>
                     <th className="py-2.5 px-3 text-center">Open</th>
                     <th className="py-2.5 px-3 text-center">Certified</th>
@@ -813,7 +813,7 @@ export default function ExecutiveDashboard({
                     <th className="py-2.5 px-4 text-right">Ghost-Billing Blocked</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#DDDDD6]">
                   {wards.map((w) => (
                     <tr key={w.ward_number} className="hover:bg-slate-50">
                       <td className="py-3 px-4">

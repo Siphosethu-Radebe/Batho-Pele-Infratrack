@@ -31,7 +31,7 @@ const PUBLIC_STATUS_BADGE = {
   UNDER_QUALITY_AUDIT: { label: 'Under Quality Re-Inspection', cls: 'bg-rose-50 text-rose-800 border-rose-300' },
 };
 
-export default function ResidentPortal({ onGlobalRefresh }) {
+export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh }) {
   const [tab, setTab] = useState('CROWD_QA'); // REPORT | CROWD_QA | WARD_PROOF
   const [feed, setFeed] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -87,6 +87,12 @@ export default function ResidentPortal({ onGlobalRefresh }) {
   useEffect(() => {
     loadFeed();
   }, [loadFeed]);
+
+  useEffect(() => {
+    if (initialTrackQuery) {
+      handleTrackCase(initialTrackQuery);
+    }
+  }, [initialTrackQuery]);
 
   const wards = feed?.wards || [];
   const items = feed?.items || [];
@@ -235,36 +241,33 @@ export default function ResidentPortal({ onGlobalRefresh }) {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
-      {/* Authentic SA Government Citizen Portal Masthead Panel (gov.za white + heritage green + gold) */}
-      <div className="bg-white border-t-4 border-t-[#005A32] border border-[#D4D2C7] rounded-[3px] p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#005A32] bg-[#E8F2EC] border border-[#B7D6C4] px-2.5 py-0.5 rounded-[2px]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Batho Pele Citizen Service Portal • Zero App Download • POPIA Protected
-            </div>
-            <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#1A1D1A] tracking-tight">
-              Report Municipal Faults, Verify Contractor Quality & Track Ward Delivery
-            </h1>
-            <p className="text-xs sm:text-sm text-[#4B524D] max-w-2xl">
-              Duplicate reports within 50m merge automatically to escalate priority, and residents can confirm or dispute contractor workmanship <b>before</b> 30-day MFMA payouts are released.
-            </p>
+    <div className="space-y-5">
+      {/* Authentic gov.za Citizen Services Section Header */}
+      <div className="border-b-2 border-[#005A32] pb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#005A32]">
+            Services for Residents • POPIA Protected • Zero App Download
           </div>
+          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#005A32] tracking-tight">
+            Report Municipal Faults, Track Case Numbers &amp; Verify Repair Quality
+          </h1>
+          <p className="text-xs text-[#444444] max-w-2xl">
+            Duplicate reports within 50m merge automatically to escalate priority, and residents can confirm or dispute contractor workmanship <b>before</b> 30-day MFMA payouts are released.
+          </p>
+        </div>
 
-          <div className="grid grid-cols-3 gap-2.5 shrink-0">
-            <div className="bg-[#F4F4EF] rounded-[3px] px-3.5 py-2.5 border border-[#D4D2C7] text-center">
-              <div className="font-mono text-xl font-black text-[#005A32]">{stats.total_verified_fixes || 0}</div>
-              <div className="text-[10px] text-[#4B524D] font-bold uppercase">Verified Fixes</div>
-            </div>
-            <div className="bg-[#F4F4EF] rounded-[3px] px-3.5 py-2.5 border border-[#D4D2C7] text-center">
-              <div className="font-mono text-xl font-black text-[#8A6808]">{stats.total_crowd_confirmations || 0}</div>
-              <div className="text-[10px] text-[#4B524D] font-bold uppercase">Resident Checks</div>
-            </div>
-            <div className="bg-[#F4F4EF] rounded-[3px] px-3.5 py-2.5 border border-[#D4D2C7] text-center">
-              <div className="font-mono text-xl font-black text-[#1A1D1A]">{stats.total_residents_engaged || 0}</div>
-              <div className="text-[10px] text-[#4B524D] font-bold uppercase">Voices Merged</div>
-            </div>
+        <div className="grid grid-cols-3 gap-2 shrink-0">
+          <div className="bg-[#F7F7F5] px-3 py-2 border border-[#CCCCCC] text-center">
+            <div className="font-mono text-lg font-black text-[#005A32]">{stats.total_verified_fixes || 0}</div>
+            <div className="text-[10px] text-[#555555] font-bold uppercase">Verified Fixes</div>
+          </div>
+          <div className="bg-[#F7F7F5] px-3 py-2 border border-[#CCCCCC] text-center">
+            <div className="font-mono text-lg font-black text-[#8A6808]">{stats.total_crowd_confirmations || 0}</div>
+            <div className="text-[10px] text-[#555555] font-bold uppercase">Resident QA</div>
+          </div>
+          <div className="bg-[#F7F7F5] px-3 py-2 border border-[#CCCCCC] text-center">
+            <div className="font-mono text-lg font-black text-[#222222]">{stats.total_residents_engaged || 0}</div>
+            <div className="text-[10px] text-[#555555] font-bold uppercase">Voices Merged</div>
           </div>
         </div>
       </div>
