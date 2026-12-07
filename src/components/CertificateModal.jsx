@@ -11,9 +11,9 @@ export default function CertificateModal({ certificate, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[1100] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="printable-certificate bg-white w-full max-w-3xl rounded-2xl shadow-2xl border-2 border-emerald-800/30 overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div className="printable-certificate bg-white w-full max-w-3xl rounded-[3px] shadow-2xl border-2 border-[#005A32] overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Top Action Bar (hidden when printing to PDF) */}
-        <div className="no-print px-5 py-3 bg-slate-900 text-white flex items-center justify-between gap-3">
+        <div className="no-print px-5 py-3 bg-[#005A32] text-white border-b-2 border-[#C59B27] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-bold">
             <Award className="w-4 h-4 text-emerald-400" />
             <span>Audit-Ready MFMA Verified Completion Certificate</span>
@@ -67,52 +67,56 @@ export default function CertificateModal({ certificate, onClose }) {
 
           {/* Key Metadata Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Client & Site Information
+            <div className="bg-[#F4F4EF] rounded-[3px] p-4 border border-[#D4D2C7] space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#005A32]">
+                Organ of State & mSCOA Vote
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Client Entity</span>
-                <span className="font-bold text-slate-900 text-right">{certificate.client_entity}</span>
+                <span className="text-[#4B524D]">Client Entity</span>
+                <span className="font-bold text-[#1A1D1A] text-right">{certificate.client_entity}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Work Order ID</span>
-                <span className="font-mono font-bold text-slate-900">{certificate.work_order_id}</span>
+                <span className="text-[#4B524D]">mSCOA Vote Code</span>
+                <span className="font-mono font-bold text-[#005A32]">{certificate.mscoa_vote_code || '0140-2210-RDS'}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Category</span>
-                <span className="font-semibold text-slate-800">
-                  {CATEGORY_META[certificate.category]?.label || certificate.category}
-                </span>
+                <span className="text-[#4B524D]">Work Order ID</span>
+                <span className="font-mono font-bold text-[#1A1D1A]">{certificate.work_order_id}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Location</span>
-                <span className="font-semibold text-slate-800 text-right">
+                <span className="text-[#4B524D]">Location</span>
+                <span className="font-semibold text-[#1A1D1A] text-right">
                   Ward {certificate.ward_number} — {certificate.street_address}
                 </span>
               </div>
             </div>
 
-            <div className="bg-emerald-50/50 rounded-xl p-4 border border-emerald-200 space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                Contractor & Certified Payout
+            <div className="bg-[#E8F2EC]/60 rounded-[3px] p-4 border border-[#B7D6C4] space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#005A32]">
+                CSD Supplier & 10% Retention Breakdown
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-600">Contractor</span>
-                <span className="font-bold text-slate-900 text-right">{certificate.contractor_name}</span>
+                <span className="text-[#3D423E]">Contractor</span>
+                <span className="font-bold text-[#1A1D1A] text-right">{certificate.contractor_name}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-600">CSD Supplier Ref</span>
-                <span className="font-mono font-bold text-slate-900">{certificate.csd_number}</span>
+                <span className="text-[#3D423E]">CSD / Tax Pin</span>
+                <span className="font-mono font-bold text-[#005A32]">
+                  {certificate.csd_number} ({certificate.csd_tax_status || 'COMPLIANT'} ✓)
+                </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-600">Invoice Number</span>
-                <span className="font-mono font-bold text-slate-900">{certificate.invoice_number}</span>
+                <span className="text-[#3D423E]">Gross Certified ({certificate.invoice_number})</span>
+                <span className="font-mono font-semibold text-[#1A1D1A]">{formatZar(certificate.verified_amount_zar)}</span>
               </div>
-              <div className="flex justify-between gap-2 pt-1.5 border-t border-emerald-200">
-                <span className="font-bold text-emerald-900">Certified Payout</span>
-                <span className="font-mono text-base font-black text-emerald-800">
-                  {formatZar(certificate.verified_amount_zar)}
+              <div className="flex justify-between gap-2">
+                <span className="text-[#8A6808]">Less {certificate.retention_pct || 10}% Defects Retention</span>
+                <span className="font-mono font-bold text-[#8A6808]">-{formatZar(certificate.retention_held_zar || 0)}</span>
+              </div>
+              <div className="flex justify-between gap-2 pt-1.5 border-t border-[#B7D6C4]">
+                <span className="font-bold text-[#005A32]">Net EFT Payable</span>
+                <span className="font-mono text-base font-black text-[#005A32]">
+                  {formatZar(certificate.net_payable_zar || certificate.verified_amount_zar)}
                 </span>
               </div>
             </div>

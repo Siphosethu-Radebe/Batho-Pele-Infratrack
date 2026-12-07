@@ -38,6 +38,7 @@ export function initSchema() {
       entity_type TEXT NOT NULL,
       department TEXT NOT NULL,
       csd_number TEXT,
+      csd_tax_status TEXT NOT NULL DEFAULT 'COMPLIANT',
       cidb_grade TEXT,
       vehicle_reg TEXT NOT NULL,
       lead_name TEXT NOT NULL,
@@ -52,6 +53,7 @@ export function initSchema() {
     CREATE TABLE IF NOT EXISTS work_orders (
       id TEXT PRIMARY KEY,
       client_entity TEXT NOT NULL,
+      mscoa_vote_code TEXT NOT NULL DEFAULT '0140-2210-RDS',
       category TEXT NOT NULL,
       department TEXT NOT NULL,
       title TEXT NOT NULL,
@@ -107,10 +109,15 @@ export function initSchema() {
       cert_number TEXT PRIMARY KEY,
       work_order_id TEXT NOT NULL UNIQUE,
       client_entity TEXT NOT NULL,
+      mscoa_vote_code TEXT NOT NULL DEFAULT '0140-2210-RDS',
       contractor_name TEXT NOT NULL,
       csd_number TEXT,
+      csd_tax_status TEXT NOT NULL DEFAULT 'COMPLIANT',
       invoice_number TEXT,
       verified_amount_zar INTEGER NOT NULL,
+      retention_pct INTEGER NOT NULL DEFAULT 10,
+      retention_held_zar INTEGER NOT NULL DEFAULT 0,
+      net_payable_zar INTEGER NOT NULL DEFAULT 0,
       before_distance_m REAL,
       after_distance_m REAL,
       repair_duration_min INTEGER,
@@ -193,10 +200,10 @@ export function logAudit({
   stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt);
 }
 
-// Auto-migrate if older schema lacks resident QA columns
+// Auto-migrate if older schema lacks mSCOA / retention / CSD tax columns
 try {
   const cols = db.prepare('PRAGMA table_info(work_orders)').all().map((c) => c.name);
-  if (cols.length > 0 && !cols.includes('resident_reports_count')) {
+  if (cols.length > 0 && !cols.includes('mscoa_vote_code')) {
     resetSchema();
   } else {
     initSchema();

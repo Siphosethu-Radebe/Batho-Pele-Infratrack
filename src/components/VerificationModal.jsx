@@ -26,6 +26,7 @@ import {
 
 export default function VerificationModal({
   workOrderId,
+  activeRole,
   onClose,
   onUpdated,
   onOpenCertificate,
@@ -80,7 +81,7 @@ export default function VerificationModal({
             : decision === 'ESCALATE_SIU'
             ? 'Invoice permanently frozen and contractor suspended pending SIU/AGSA investigation.'
             : 'Work rejected; contractor instructed to remediate at own cost.'),
-        verifier_name: 'M. Nkomo (Director: Infrastructure & PMU)',
+        verifier_name: activeRole ? `${activeRole.name} (${activeRole.title})` : 'M. Nkomo (CFO / MFMA Payment Gatekeeper)',
       });
       const refreshed = await api.getWorkOrder(wo.id);
       setData(refreshed);
@@ -183,8 +184,8 @@ export default function VerificationModal({
 
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col">
-        <div className="px-5 py-4 bg-slate-900 text-white flex items-start justify-between gap-4">
+      <div className="bg-white w-full max-w-5xl rounded-[3px] shadow-2xl border-2 border-[#005A32] overflow-hidden my-auto max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 bg-[#005A32] text-white border-b-4 border-[#C59B27] flex items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
@@ -346,6 +347,20 @@ export default function VerificationModal({
                         {wo.crew_csd_number || '—'} ({wo.crew_cidb_grade || '—'})
                       </span>
                     </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">SARS / CSD Tax Pin</span>
+                      <span
+                        className={`font-mono font-bold ${
+                          wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'text-[#A61C1C]' : 'text-[#005A32]'
+                        }`}
+                      >
+                        {wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'NON-COMPLIANT ✕' : 'COMPLIANT ✓'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">mSCOA Vote Code</span>
+                      <span className="font-mono font-bold text-[#005A32]">{wo.mscoa_vote_code || '0140-2210-RDS'}</span>
+                    </div>
                     <div className="flex justify-between pt-2 border-t border-slate-100">
                       <span className="text-slate-500">Rate-Card Estimate</span>
                       <span className="font-mono text-slate-800">{formatZar(wo.estimated_cost_zar)}</span>
@@ -386,22 +401,28 @@ export default function VerificationModal({
                     />
                   </div>
 
+                  {activeRole && !activeRole.canApprovePayment && (
+                    <div className="mt-3 p-2.5 bg-[#FFF9E6] border border-[#C59B27] text-[#6B4F00] text-xs font-semibold rounded-[2px]">
+                      MFMA Segregation of Duties: Current role (<b>{activeRole.title}</b>) cannot release payment certificates. Switch to CFO / PMU Engineer in the top header to authorise payment.
+                    </div>
+                  )}
+
                   <div className="mt-4 flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
-                      disabled={submitting || !wo.after_photo_url}
+                      disabled={submitting || !wo.after_photo_url || (activeRole && !activeRole.canApprovePayment)}
                       onClick={() => handleDecision('APPROVE')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
                     >
                       <Award className="w-4 h-4" />
-                      Approve, Issue Certificate & Send WhatsApp
+                      Approve, Issue Certificate (90% Net) & WhatsApp
                     </button>
 
                     <button
                       type="button"
-                      disabled={submitting}
+                      disabled={submitting || (activeRole && !activeRole.canApprovePayment)}
                       onClick={() => handleDecision('REJECT')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#B45309] hover:bg-[#92400E] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
                     >
                       <AlertTriangle className="w-4 h-4" />
                       Reject / Rework
@@ -409,9 +430,9 @@ export default function VerificationModal({
 
                     <button
                       type="button"
-                      disabled={submitting}
+                      disabled={submitting || (activeRole && !activeRole.canApprovePayment)}
                       onClick={() => handleDecision('ESCALATE_SIU')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#A61C1C] hover:bg-[#821414] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
                     >
                       <FileWarning className="w-4 h-4" />
                       Freeze & Escalate SIU

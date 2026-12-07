@@ -170,34 +170,34 @@ export default function ResidentPortal({ onGlobalRefresh }) {
 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
-      {/* Citizen Hero Banner */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-800">
+      {/* Authentic SA Government Citizen Portal Masthead Panel (gov.za white + heritage green + gold) */}
+      <div className="bg-white border-t-4 border-t-[#005A32] border border-[#D4D2C7] rounded-[3px] p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-900/50 border border-emerald-700/60 px-2.5 py-0.5 rounded-full">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#005A32] bg-[#E8F2EC] border border-[#B7D6C4] px-2.5 py-0.5 rounded-[2px]">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Public Resident Portal • Zero App Download Required
+              Batho Pele Citizen Service Portal • Zero App Download • POPIA Protected
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              Report Faults, Verify Contractor Quality & Track Ward Delivery
+            <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#1A1D1A] tracking-tight">
+              Report Municipal Faults, Verify Contractor Quality & Track Ward Delivery
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-              Your eyes protect public funds: duplicate reports within 50m merge automatically to boost priority, and residents can confirm or dispute contractor repairs <b>before</b> municipal payment is released.
+            <p className="text-xs sm:text-sm text-[#4B524D] max-w-2xl">
+              Duplicate reports within 50m merge automatically to escalate priority, and residents can confirm or dispute contractor workmanship <b>before</b> 30-day MFMA payouts are released.
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 shrink-0">
-            <div className="bg-white/10 backdrop-blur-xs rounded-xl px-3.5 py-2.5 border border-white/10 text-center">
-              <div className="font-mono text-xl font-black text-emerald-300">{stats.total_verified_fixes || 0}</div>
-              <div className="text-[10px] text-slate-300 font-semibold">Verified Fixes</div>
+            <div className="bg-[#F4F4EF] rounded-[3px] px-3.5 py-2.5 border border-[#D4D2C7] text-center">
+              <div className="font-mono text-xl font-black text-[#005A32]">{stats.total_verified_fixes || 0}</div>
+              <div className="text-[10px] text-[#4B524D] font-bold uppercase">Verified Fixes</div>
             </div>
-            <div className="bg-white/10 backdrop-blur-xs rounded-xl px-3.5 py-2.5 border border-white/10 text-center">
-              <div className="font-mono text-xl font-black text-amber-300">{stats.total_crowd_confirmations || 0}</div>
-              <div className="text-[10px] text-slate-300 font-semibold">Resident Checks</div>
+            <div className="bg-[#F4F4EF] rounded-[3px] px-3.5 py-2.5 border border-[#D4D2C7] text-center">
+              <div className="font-mono text-xl font-black text-[#8A6808]">{stats.total_crowd_confirmations || 0}</div>
+              <div className="text-[10px] text-[#4B524D] font-bold uppercase">Resident Checks</div>
             </div>
-            <div className="bg-white/10 backdrop-blur-xs rounded-xl px-3.5 py-2.5 border border-white/10 text-center">
-              <div className="font-mono text-xl font-black text-sky-300">{stats.total_residents_engaged || 0}</div>
-              <div className="text-[10px] text-slate-300 font-semibold">Voices Merged</div>
+            <div className="bg-[#F4F4EF] rounded-[3px] px-3.5 py-2.5 border border-[#D4D2C7] text-center">
+              <div className="font-mono text-xl font-black text-[#1A1D1A]">{stats.total_residents_engaged || 0}</div>
+              <div className="text-[10px] text-[#4B524D] font-bold uppercase">Voices Merged</div>
             </div>
           </div>
         </div>
@@ -582,10 +582,17 @@ export default function ResidentPortal({ onGlobalRefresh }) {
               </div>
             )}
 
+            <label className="flex items-start gap-2 text-[11px] text-[#3D423E] bg-[#F4F4EF] border border-[#D4D2C7] p-2.5 rounded-[2px] cursor-pointer">
+              <input required type="checkbox" defaultChecked className="mt-0.5 accent-[#005A32]" />
+              <span>
+                <b>POPIA Consent (Act 4 of 2013):</b> I consent to my mobile number being used solely for municipal WhatsApp service-delivery updates. Phone numbers are automatically masked in public records.
+              </span>
+            </label>
+
             <button
               type="submit"
               disabled={reportSubmitting}
-              className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer"
             >
               <Send className="w-4 h-4" />
               {reportSubmitting ? 'Checking 50m Duplicates...' : 'Submit Resident Report'}

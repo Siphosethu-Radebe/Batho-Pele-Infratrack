@@ -42,6 +42,7 @@ export default function ExecutiveDashboard({
   certificates = [],
   whatsappNotifications = [],
   auditLogs,
+  activeRole,
   onRefresh,
 }) {
   const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT
@@ -79,6 +80,9 @@ export default function ExecutiveDashboard({
   });
 
   const certifiedBatchTotalZar = certificates.reduce((s, c) => s + (c.verified_amount_zar || 0), 0);
+  const certifiedNetPayableZar = certificates.reduce((s, c) => s + (c.net_payable_zar || c.verified_amount_zar || 0), 0);
+  const certifiedRetentionZar = certificates.reduce((s, c) => s + (c.retention_held_zar || 0), 0);
+  const canDispatch = activeRole ? activeRole.canDispatch : true;
 
   const handleQuickDispatch = async (woId, crewId) => {
     if (!crewId) return;
@@ -95,35 +99,36 @@ export default function ExecutiveDashboard({
 
   return (
     <div className="space-y-5">
-      {/* Executive Header Action Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Official Breadcrumb & Departmental Action Strip */}
+      <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-800 uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#005A32] uppercase tracking-wider">
             <Building2 className="w-3.5 h-3.5" />
-            <span>External Contractor Verification & SLA Enforcement</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-slate-500 normal-case font-medium">
-              Zero-ERP Replacement — Plugs Alongside SAP / Sebata / mSCOA
-            </span>
+            <span>Home / PMU & Finance Gate / Contractor Proof-of-Work</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-            District Municipality & SOE Subcontractor Proof-of-Work Command
+          <h1 className="font-gov-serif text-lg sm:text-xl font-black text-[#1A1D1A] mt-1">
+            District Municipality & SOE Subcontractor Verification Register
           </h1>
+          <p className="text-xs text-[#4B524D] mt-0.5">
+            Plugs alongside SAP / Sebata / mSCOA • Enforces 20m GPS lock, CSD Tax Pin compliance, and 10% Defects Retention before EFT release.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a
             href="/api/certificates/export-batch"
             download
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-emerald-50 text-emerald-900 border border-emerald-300 text-xs font-bold shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F4F4EF] hover:bg-[#E8F2EC] text-[#005A32] border border-[#005A32] text-xs font-bold transition"
           >
-            <Award className="w-3.5 h-3.5 text-emerald-700" />
-            Certified Payout Batch CSV
+            <Award className="w-3.5 h-3.5" />
+            mSCOA Payout Batch CSV
           </a>
           <button
             type="button"
+            disabled={!canDispatch}
+            title={!canDispatch ? `Role "${activeRole?.title}" is segregated from dispatching (MFMA Sec. 65)` : 'Dispatch contractor'}
             onClick={() => setDispatchModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] disabled:opacity-45 text-white text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
             Dispatch Contractor
@@ -131,20 +136,20 @@ export default function ExecutiveDashboard({
         </div>
       </div>
 
-      {/* Client Entity Scope Filter (Local Munis + SANRAL + Rand Water + Eskom) */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-2xs">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
-          Client Scope:
+      {/* Client Entity Scope Filter */}
+      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#D4D2C7] rounded-[3px] px-3 py-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B524D] mr-1">
+          Organ of State:
         </span>
         {['ALL', ...CLIENT_ENTITIES].map((ent) => (
           <button
             key={ent}
             type="button"
             onClick={() => setClientEntityFilter(ent)}
-            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold transition cursor-pointer border ${
               clientEntityFilter === ent
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
+                ? 'bg-[#005A32] text-white border-[#005A32]'
+                : 'bg-[#F4F4EF] text-[#3D423E] hover:bg-[#E8F2EC] border-[#D4D2C7]'
             }`}
           >
             {ent === 'ALL' ? 'All District & SOE Works' : ent}
@@ -152,103 +157,90 @@ export default function ExecutiveDashboard({
         ))}
       </div>
 
-      {/* 4 Executive KPI Cards */}
+      {/* 4 Formal Government KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-xl border-l-4 border-l-red-600 border border-slate-200 p-4 shadow-2xs">
+        <div className="bg-white rounded-[3px] border-t-4 border-t-[#A61C1C] border border-[#D4D2C7] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-red-700">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#A61C1C]">
               Ghost-Billing Blocked
             </span>
-            <span className="p-1.5 rounded-lg bg-red-50 text-red-600">
-              <ShieldAlert className="w-4 h-4" />
-            </span>
+            <ShieldAlert className="w-4 h-4 text-[#A61C1C]" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold font-mono text-slate-900">
-              {formatZar(kpis.blocked_fraud_zar)}
-            </span>
+          <div className="mt-2 font-mono text-2xl font-extrabold text-[#1A1D1A]">
+            {formatZar(kpis.blocked_fraud_zar)}
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            <b className="text-red-700">{kpis.flagged_fraud_count || 0} unverified claims</b> locked out of Finance payout batch
+          <p className="text-xs text-[#4B524D] mt-1">
+            <b className="text-[#A61C1C]">{kpis.flagged_fraud_count || 0} irregular claims</b> blocked by 20m GPS, SHA-256 & CSD Tax gate
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border-l-4 border-l-emerald-600 border border-slate-200 p-4 shadow-2xs">
+        <div className="bg-white rounded-[3px] border-t-4 border-t-[#005A32] border border-[#D4D2C7] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-              Completion Certificates
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#005A32]">
+              Certified Net Payable (90%)
             </span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700">
-              <Award className="w-4 h-4" />
-            </span>
+            <Award className="w-4 h-4 text-[#005A32]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold font-mono text-slate-900">
-              {kpis.certificates_issued_count || 0} Issued
-            </span>
-            <span className="text-xs font-mono font-semibold text-emerald-700">
-              ({formatZar(certifiedBatchTotalZar)})
+            <span className="font-mono text-2xl font-extrabold text-[#1A1D1A]">
+              {formatZar(certifiedNetPayableZar)}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            100% backed by ≤20m GPS lock, live camera & min-duration proof
+          <p className="text-xs text-[#4B524D] mt-1">
+            {kpis.certificates_issued_count || 0} certificates • <b className="font-mono">{formatZar(certifiedRetentionZar)}</b> held in 10% retention
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border-l-4 border-l-amber-500 border border-slate-200 p-4 shadow-2xs">
+        <div className="bg-white rounded-[3px] border-t-4 border-t-[#C59B27] border border-[#D4D2C7] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-              Held Pending Proof
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A6808]">
+              Invoices Held Pending Proof
             </span>
-            <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
-              <ClipboardCheck className="w-4 h-4" />
-            </span>
+            <ClipboardCheck className="w-4 h-4 text-[#8A6808]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold font-mono text-slate-900">
+            <span className="font-mono text-2xl font-extrabold text-[#1A1D1A]">
               {kpis.pending_verification_count || 0} Jobs
             </span>
-            <span className="text-xs font-mono font-semibold text-amber-700">
-              ({formatZar(kpis.held_pending_zar)} held)
+            <span className="text-xs font-mono font-bold text-[#8A6808]">
+              ({formatZar(kpis.held_pending_zar)})
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Invoices locked until PMU approves & generates PDF certificate
+          <p className="text-xs text-[#4B524D] mt-1">
+            Locked under MFMA Sec. 65 until technical & resident QA passes
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border-l-4 border-l-[#25D366] border border-slate-200 p-4 shadow-2xs">
+        <div className="bg-white rounded-[3px] border-t-4 border-t-[#1A1D1A] border border-[#D4D2C7] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Councillor WhatsApp Proof
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#3D423E]">
+              Ward Councillor WhatsApp
             </span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 text-[#075E54]">
-              <MessageCircle className="w-4 h-4" />
-            </span>
+            <MessageCircle className="w-4 h-4 text-[#005A32]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold font-mono text-slate-900">
-              {kpis.whatsapp_cards_sent_count || 0} Sent
+            <span className="font-mono text-2xl font-extrabold text-[#1A1D1A]">
+              {kpis.whatsapp_cards_sent_count || 0} Dispatched
             </span>
-            <span className="text-xs font-semibold text-emerald-700">
+            <span className="text-xs font-bold text-[#005A32]">
               {kpis.sla_compliance_pct ?? 100}% SLA
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Auto-dispatched Before & After proof cards for ward councillors
+          <p className="text-xs text-[#4B524D] mt-1">
+            Auto-sent verified Before & After proof cards to Ward Councillors
           </p>
         </div>
       </div>
 
-      {/* Sub-navigation Tabs */}
-      <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
+      {/* Sub-navigation Tabs (Formal gov.za flat tabs) */}
+      <div className="bg-white border border-[#D4D2C7] rounded-[3px] px-2 flex items-center gap-1 overflow-x-auto">
         {[
-          { id: 'COMMAND', label: 'Live Map & Jobs', icon: MapPin },
-          { id: 'CERTIFICATES', label: `Invoice Gate & Certificates (${certificates.length})`, icon: Award },
+          { id: 'COMMAND', label: 'Live Map & Work Orders', icon: MapPin },
+          { id: 'CERTIFICATES', label: `MFMA Certificates & 10% Retention (${certificates.length})`, icon: Award },
           { id: 'WHATSAPP', label: `Councillor WhatsApp (${whatsappNotifications.length})`, icon: MessageCircle },
           { id: 'WARDS', label: 'Ward SLA & Budget', icon: BarChart3 },
-          { id: 'FLEET', label: 'CSD Contractors', icon: Users },
-          { id: 'AUDIT', label: 'MFMA Audit Trail', icon: FileText },
+          { id: 'FLEET', label: 'CSD & Tax Compliance', icon: Users },
+          { id: 'AUDIT', label: 'AGSA Audit Trail', icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -257,10 +249,10 @@ export default function ExecutiveDashboard({
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-3 text-xs font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'border-emerald-700 text-emerald-800 bg-emerald-50/40'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'
+                  ? 'border-[#005A32] text-[#005A32] bg-[#E8F2EC]/60'
+                  : 'border-transparent text-[#4B524D] hover:text-[#1A1D1A] hover:bg-[#F4F4EF]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -576,31 +568,32 @@ export default function ExecutiveDashboard({
       {/* TAB 2: AUTOMATED INVOICE GATEKEEPING & COMPLETION CERTIFICATES */}
       {subTab === 'CERTIFICATES' && (
         <div className="space-y-4">
-          <div className="bg-slate-900 text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-white border-l-4 border-l-[#005A32] border border-[#D4D2C7] rounded-[3px] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-emerald-400 text-xs font-extrabold uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-[#005A32] text-xs font-extrabold uppercase tracking-wider">
                 <Lock className="w-4 h-4" />
-                <span>Automated Finance / SCM Payout Gatekeeper</span>
+                <span>MFMA Section 65 • Automated Finance & mSCOA Payout Gate</span>
               </div>
-              <h2 className="text-lg font-extrabold mt-1">
-                Verified Completion Certificates Ready for Batch Release
+              <h2 className="font-gov-serif text-lg font-black text-[#1A1D1A] mt-1">
+                Verified Completion Certificates & 10% Defects Retention Batch
               </h2>
-              <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-                Finance departments only release contractor payouts when Batho Pele InfraTrack generates a cryptographically sealed certificate. Blocked ghost-contractor claims ({formatZar(kpis.blocked_fraud_zar)}) are automatically excluded from the batch export.
+              <p className="text-xs text-[#4B524D] mt-1 max-w-2xl">
+                Every certificate is mapped to its mSCOA Vote Code, verified against National Treasury CSD Tax Compliance, and automatically retains 10% for defects liability. Blocked ghost-contractor claims ({formatZar(kpis.blocked_fraud_zar)}) are excluded from the EFT batch.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-right">
-                <div className="text-[10px] uppercase text-slate-400 font-bold">Certified Batch Total</div>
-                <div className="font-mono text-xl font-black text-emerald-400">{formatZar(certifiedBatchTotalZar)}</div>
+              <div className="bg-[#F4F4EF] border border-[#D4D2C7] rounded-[3px] px-4 py-2 text-right">
+                <div className="text-[10px] uppercase text-[#4B524D] font-bold">Net EFT Payable (90%)</div>
+                <div className="font-mono text-lg font-black text-[#005A32]">{formatZar(certifiedNetPayableZar)}</div>
+                <div className="text-[10px] font-mono text-[#8A6808]">Retention Held: {formatZar(certifiedRetentionZar)}</div>
               </div>
               <a
                 href="/api/certificates/export-batch"
                 download
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-extrabold"
               >
                 <Download className="w-4 h-4" />
-                Download Certified Payout CSV
+                Export mSCOA Payout CSV
               </a>
             </div>
           </div>
@@ -637,8 +630,14 @@ export default function ExecutiveDashboard({
                         <span className="font-semibold text-slate-800">{cert.contractor_name}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-500">CSD / Invoice</span>
-                        <span className="font-mono text-slate-800">{cert.csd_number} • {cert.invoice_number}</span>
+                        <span className="text-slate-500">mSCOA Vote / CSD</span>
+                        <span className="font-mono text-slate-800">{cert.mscoa_vote_code || '0140-2210-RDS'} • {cert.csd_number}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">10% Retention / Net EFT</span>
+                        <span className="font-mono font-bold text-[#005A32]">
+                          -{formatZar(cert.retention_held_zar)} → {formatZar(cert.net_payable_zar || cert.verified_amount_zar)}
+                        </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-500">GPS & Duration</span>
@@ -857,6 +856,18 @@ export default function ExecutiveDashboard({
                       <span className="font-mono font-semibold">{crew.csd_number}</span>
                     </div>
                     <div className="flex justify-between">
+                      <span className="text-slate-500">SARS / CSD Tax Pin</span>
+                      <span
+                        className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-[2px] ${
+                          crew.csd_tax_status === 'NON_COMPLIANT'
+                            ? 'bg-[#FDF2F2] text-[#A61C1C] border border-[#E5B4B4]'
+                            : 'bg-[#E8F2EC] text-[#005A32] border border-[#B7D6C4]'
+                        }`}
+                      >
+                        {crew.csd_tax_status === 'NON_COMPLIANT' ? 'NON-COMPLIANT (BLOCKED)' : 'TAX COMPLIANT ✓'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-slate-500">Foreman</span>
                       <span className="font-medium">{crew.lead_name}</span>
                     </div>
@@ -933,6 +944,7 @@ export default function ExecutiveDashboard({
       {/* Modals */}
       <VerificationModal
         workOrderId={verifyModalOrderId}
+        activeRole={activeRole}
         onClose={() => setVerifyModalOrderId(null)}
         onUpdated={() => onRefresh()}
         onOpenCertificate={(cert) => setActiveCertificate(cert)}

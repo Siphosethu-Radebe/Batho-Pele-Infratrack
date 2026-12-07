@@ -33,6 +33,18 @@ const DEPARTMENT_BY_CATEGORY = {
   STREETLIGHT: 'Eskom / Municipal Lighting Subcontractor',
 };
 
+const MSCOA_BY_CATEGORY = {
+  POTHOLE: '0140-2210-RDS',
+  WATER_LEAK: '0210-3105-WTR',
+  STREETLIGHT: '0310-4020-ELC',
+};
+
+function maskPhonePopia(phone = '') {
+  const clean = String(phone).trim();
+  if (clean.length < 7) return '***';
+  return `${clean.slice(0, 5)} *** ${clean.slice(-4)}`;
+}
+
 function enrichWorkOrder(row) {
   if (!row) return null;
   let fraudFlags = [];
@@ -69,6 +81,7 @@ function getAllEnrichedWorkOrders() {
       c.name AS crew_name,
       c.entity_type AS crew_entity_type,
       c.csd_number AS crew_csd_number,
+      c.csd_tax_status AS crew_csd_tax_status,
       c.cidb_grade AS crew_cidb_grade,
       c.vehicle_reg AS crew_vehicle_reg,
       c.lead_name AS crew_lead_name,
@@ -300,8 +313,9 @@ app.get('/api/public/feed', (req, res) => {
   }
 
   const recentFeedback = db
-    .prepare('SELECT * FROM resident_feedback ORDER BY created_at DESC LIMIT 20')
-    .all();
+    .prepare('SELECT id, work_order_id, resident_name, resident_phone, feedback_type, comment, created_at FROM resident_feedback ORDER BY created_at DESC LIMIT 20')
+    .all()
+    .map((f) => ({ ...f, resident_phone: maskPhonePopia(f.resident_phone) }));
 
   const stats = {
     total_verified_fixes: orders.filter((o) => o.public_status === 'FIXED_VERIFIED').length,
@@ -411,15 +425,16 @@ app.post('/api/public/report', (req, res) => {
 
   db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, category, department, title, description, ward_number, suburb, street_address,
+      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
       lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
       estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
       resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status,
       created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
   `).run(
     id,
     clientEntity,
+    MSCOA_BY_CATEGORY[category] || '0140-2210-RDS',
     category,
     DEPARTMENT_BY_CATEGORY[category],
     defaultTitle,
@@ -584,14 +599,15 @@ app.post('/api/work-orders', (req, res) => {
 
   db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, category, department, title, description, ward_number, suburb, street_address,
+      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
       lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
       estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
       created_at, dispatched_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'UNBILLED', '[]', 60, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'UNBILLED', '[]', 60, ?, ?)
   `).run(
     id,
     client_entity,
+    MSCOA_BY_CATEGORY[category] || '0140-2210-RDS',
     category,
     DEPARTMENT_BY_CATEGORY[category],
     title.trim(),
@@ -845,31 +861,45 @@ app.post('/api/work-orders/:id/verify', (req, res) => {
   let auditAction = 'CERTIFICATE_ISSUED';
 
   if (action === 'APPROVE') {
+    if (wo.crew_csd_tax_status === 'NON_COMPLIANT') {
+      return res.status(400).json({
+        error: `MFMA / National Treasury CSD Tax Lock: ${wo.crew_name} (${wo.crew_csd_number}) is TAX NON-COMPLIANT. Cannot issue payment certificate.`,
+      });
+    }
     newStatus = 'VERIFIED';
     newInvoiceStatus = 'APPROVED_FOR_PAYMENT';
 
-    // Issue unique cryptographic Completion Certificate if not already issued
+    // Issue unique cryptographic Completion Certificate with automatic 10% Defects Retention Hold
     if (!certNumber) {
       const certCount = db.prepare('SELECT COUNT(*) as c FROM certificates').get().c + 101;
       certNumber = `CERT-MFMA-2026-0${certCount}`;
     }
     const verifiedAmount = wo.claimed_cost_zar || wo.estimated_cost_zar;
-    const seal = sha256Hex(`${certNumber}|${wo.id}|${wo.before_hash}|${wo.after_hash}|${verifiedAmount}`);
+    const retentionPct = 10;
+    const retentionHeld = Math.round(verifiedAmount * 0.1);
+    const netPayable = verifiedAmount - retentionHeld;
+    const mscoaCode = wo.mscoa_vote_code || MSCOA_BY_CATEGORY[wo.category] || '0140-2210-RDS';
+    const seal = sha256Hex(`${certNumber}|${wo.id}|${wo.before_hash}|${wo.after_hash}|${netPayable}`);
 
     db.prepare(`
       INSERT OR REPLACE INTO certificates (
-        cert_number, work_order_id, client_entity, contractor_name, csd_number, invoice_number,
-        verified_amount_zar, before_distance_m, after_distance_m, repair_duration_min,
+        cert_number, work_order_id, client_entity, mscoa_vote_code, contractor_name, csd_number, csd_tax_status, invoice_number,
+        verified_amount_zar, retention_pct, retention_held_zar, net_payable_zar, before_distance_m, after_distance_m, repair_duration_min,
         before_hash, after_hash, certificate_sha256, issued_by, issued_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       certNumber,
       wo.id,
       wo.client_entity,
+      mscoaCode,
       wo.crew_name || 'Contractor',
       wo.crew_csd_number || '',
+      wo.crew_csd_tax_status || 'COMPLIANT',
       wo.invoice_number || `INV-${wo.id}`,
       verifiedAmount,
+      retentionPct,
+      retentionHeld,
+      netPayable,
       wo.before_distance_m,
       wo.after_distance_m,
       wo.repair_duration_min,
@@ -981,8 +1011,8 @@ app.get('/api/certificates/export-batch', (_req, res) => {
   `).all();
 
   const headers = [
-    'CertificateNumber', 'WorkOrderID', 'ClientEntity', 'ContractorName', 'CSDNumber',
-    'InvoiceNumber', 'CertifiedPayoutZAR', 'Category', 'Ward', 'StreetAddress',
+    'CertificateNumber', 'WorkOrderID', 'ClientEntity', 'mSCOAVoteCode', 'ContractorName', 'CSDNumber', 'CSDTaxStatus',
+    'InvoiceNumber', 'GrossCertifiedZAR', 'Retention10PctZAR', 'NetPayableZAR', 'Category', 'Ward', 'StreetAddress',
     'BeforeGPSMeters', 'AfterGPSMeters', 'RepairDurationMin', 'CertificateSHA256', 'IssuedBy', 'IssuedAt',
   ];
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -990,8 +1020,8 @@ app.get('/api/certificates/export-batch', (_req, res) => {
   for (const c of certs) {
     lines.push(
       [
-        c.cert_number, c.work_order_id, c.client_entity, c.contractor_name, c.csd_number,
-        c.invoice_number, c.verified_amount_zar, c.category, c.ward_number, c.street_address,
+        c.cert_number, c.work_order_id, c.client_entity, c.mscoa_vote_code, c.contractor_name, c.csd_number, c.csd_tax_status,
+        c.invoice_number, c.verified_amount_zar, c.retention_held_zar, c.net_payable_zar, c.category, c.ward_number, c.street_address,
         c.before_distance_m, c.after_distance_m, c.repair_duration_min, c.certificate_sha256,
         c.issued_by, c.issued_at,
       ].map(esc).join(',')

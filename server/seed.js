@@ -163,12 +163,13 @@ export function seedDatabase({ forceReset = false } = {}) {
   ];
 
   const insertCrew = db.prepare(`
-    INSERT INTO crews (id, name, entity_type, department, csd_number, cidb_grade, vehicle_reg, lead_name, lead_phone, status, current_lat, current_lng, last_ping_at, trust_score)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO crews (id, name, entity_type, department, csd_number, csd_tax_status, cidb_grade, vehicle_reg, lead_name, lead_phone, status, current_lat, current_lng, last_ping_at, trust_score)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const c of crews) {
+    const taxStatus = c.id === 'CONT-GHOST-11' ? 'NON_COMPLIANT' : 'COMPLIANT';
     insertCrew.run(
-      c.id, c.name, c.entity_type, c.department, c.csd_number, c.cidb_grade, c.vehicle_reg,
+      c.id, c.name, c.entity_type, c.department, c.csd_number, taxStatus, c.cidb_grade, c.vehicle_reg,
       c.lead_name, c.lead_phone, c.status, c.current_lat, c.current_lng, c.last_ping_at, c.trust_score
     );
   }
@@ -645,7 +646,7 @@ export function seedDatabase({ forceReset = false } = {}) {
 
   const insertWO = db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, category, department, title, description, ward_number, suburb, street_address, lat, lng,
+      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address, lat, lng,
       priority, status, assigned_crew_id, sla_hours, reported_by, estimated_cost_zar, claimed_cost_zar,
       invoice_number, invoice_status, certificate_number, materials_used,
       before_photo_url, before_lat, before_lng, before_captured_at, before_distance_m, before_hash, before_capture_source,
@@ -654,7 +655,7 @@ export function seedDatabase({ forceReset = false } = {}) {
       resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status,
       created_at, dispatched_at, completed_at, verified_at
     ) VALUES (
-      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
@@ -664,6 +665,12 @@ export function seedDatabase({ forceReset = false } = {}) {
       ?, ?, ?, ?
     )
   `);
+
+  const mscoaByCategory = {
+    POTHOLE: '0140-2210-RDS',
+    WATER_LEAK: '0210-3105-WTR',
+    STREETLIGHT: '0310-4020-ELC',
+  };
 
   const residentSeeds = {
     'WO-2026-1001': { reports: 14, confirms: 6, disputes: 0, qa: 'CONFIRMED' },
@@ -682,8 +689,9 @@ export function seedDatabase({ forceReset = false } = {}) {
 
   for (const wo of rawOrders) {
     const rSeed = residentSeeds[wo.id] || { reports: 1, confirms: 0, disputes: 0, qa: 'UNVERIFIED' };
+    const mscoa = mscoaByCategory[wo.category] || '0140-2210-RDS';
     insertWO.run(
-      wo.id, wo.client_entity, wo.category, wo.department, wo.title, wo.description, wo.ward_number, wo.suburb, wo.street_address, wo.lat, wo.lng,
+      wo.id, wo.client_entity, mscoa, wo.category, wo.department, wo.title, wo.description, wo.ward_number, wo.suburb, wo.street_address, wo.lat, wo.lng,
       wo.priority, wo.status, wo.assigned_crew_id, wo.sla_hours, wo.reported_by, wo.estimated_cost_zar, wo.claimed_cost_zar,
       wo.invoice_number, wo.invoice_status, wo.certificate_number, wo.materials_used,
       wo.before_photo_url, wo.before_lat, wo.before_lng, wo.before_captured_at, wo.before_distance_m, wo.before_hash, wo.before_capture_source,
@@ -720,10 +728,10 @@ export function seedDatabase({ forceReset = false } = {}) {
   // Seed Verified Completion Certificates + Auto-Dispatched Councillor WhatsApp Cards for the 3 verified jobs
   const insertCert = db.prepare(`
     INSERT INTO certificates (
-      cert_number, work_order_id, client_entity, contractor_name, csd_number, invoice_number,
-      verified_amount_zar, before_distance_m, after_distance_m, repair_duration_min,
+      cert_number, work_order_id, client_entity, mscoa_vote_code, contractor_name, csd_number, csd_tax_status, invoice_number,
+      verified_amount_zar, retention_pct, retention_held_zar, net_payable_zar, before_distance_m, after_distance_m, repair_duration_min,
       before_hash, after_hash, certificate_sha256, issued_by, issued_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const insertWa = db.prepare(`
@@ -734,22 +742,30 @@ export function seedDatabase({ forceReset = false } = {}) {
   `);
 
   const verifiedRows = db.prepare(`
-    SELECT wo.*, c.name AS crew_name, c.csd_number AS crew_csd_number
+    SELECT wo.*, c.name AS crew_name, c.csd_number AS crew_csd_number, c.csd_tax_status AS crew_csd_tax_status
     FROM work_orders wo
     LEFT JOIN crews c ON c.id = wo.assigned_crew_id
     WHERE wo.status = 'VERIFIED'
   `).all();
 
   for (const v of verifiedRows) {
-    const seal = sha256Hex(`${v.certificate_number}|${v.id}|${v.before_hash}|${v.after_hash}|${v.claimed_cost_zar}`);
+    const retentionPct = 10;
+    const retentionHeld = Math.round(v.claimed_cost_zar * 0.1);
+    const netPayable = v.claimed_cost_zar - retentionHeld;
+    const seal = sha256Hex(`${v.certificate_number}|${v.id}|${v.before_hash}|${v.after_hash}|${netPayable}`);
     insertCert.run(
       v.certificate_number,
       v.id,
       v.client_entity,
+      v.mscoa_vote_code || '0140-2210-RDS',
       v.crew_name || 'Contractor',
       v.crew_csd_number || '',
+      v.crew_csd_tax_status || 'COMPLIANT',
       v.invoice_number,
       v.claimed_cost_zar,
+      retentionPct,
+      retentionHeld,
+      netPayable,
       v.before_distance_m,
       v.after_distance_m,
       v.repair_duration_min,
