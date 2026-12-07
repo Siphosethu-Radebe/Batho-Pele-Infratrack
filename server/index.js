@@ -1,0 +1,813 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import { db, UPLOADS_DIR, logAudit } from './db.js';
+import { seedDatabase, buildCouncillorWhatsAppMessage } from './seed.js';
+import {
+  evaluateWorkOrderFraud,
+  haversineMeters,
+  sha256Hex,
+  GEOFENCE_RADIUS_METERS,
+  getMinRepairMinutes,
+} from './verification.js';
+import { saveUploadedBase64Photo, generateEvidenceSvg } from './photoGen.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DIST_DIR = path.resolve(__dirname, '..', 'dist');
+
+seedDatabase({ forceReset: false });
+
+const app = express();
+const PORT = process.env.PORT || 4000;
+
+app.use(cors());
+app.use(express.json({ limit: '15mb' }));
+app.use('/uploads', express.static(UPLOADS_DIR));
+
+const DEPARTMENT_BY_CATEGORY = {
+  POTHOLE: 'SANRAL / Municipal Roads Subcontractor',
+  WATER_LEAK: 'Rand Water / Bulk Water Subcontractor',
+  STREETLIGHT: 'Eskom / Municipal Lighting Subcontractor',
+};
+
+function enrichWorkOrder(row) {
+  if (!row) return null;
+  let fraudFlags = [];
+  try {
+    fraudFlags = JSON.parse(row.fraud_flags || '[]');
+  } catch {
+    fraudFlags = [];
+  }
+
+  const createdMs = new Date(row.created_at).getTime();
+  const endMs = row.completed_at ? new Date(row.completed_at).getTime() : Date.now();
+  const elapsedHours = Math.max(0, (endMs - createdMs) / 3600000);
+  const slaBreached = elapsedHours > row.sla_hours;
+
+  return {
+    ...row,
+    fraud_flags: fraudFlags,
+    elapsed_hours: Number(elapsedHours.toFixed(1)),
+    sla_breached: slaBreached,
+    sla_remaining_hours: Number(Math.max(0, row.sla_hours - elapsedHours).toFixed(1)),
+    geofence_limit_m: GEOFENCE_RADIUS_METERS,
+    min_repair_minutes: getMinRepairMinutes(row.category),
+  };
+}
+
+function getAllEnrichedWorkOrders() {
+  const rows = db.prepare(`
+    SELECT
+      wo.*,
+      w.name AS ward_name,
+      w.region AS ward_region,
+      w.councillor_name,
+      w.councillor_whatsapp,
+      c.name AS crew_name,
+      c.entity_type AS crew_entity_type,
+      c.csd_number AS crew_csd_number,
+      c.cidb_grade AS crew_cidb_grade,
+      c.vehicle_reg AS crew_vehicle_reg,
+      c.lead_name AS crew_lead_name,
+      c.lead_phone AS crew_lead_phone,
+      c.trust_score AS crew_trust_score
+    FROM work_orders wo
+    LEFT JOIN wards w ON w.ward_number = wo.ward_number
+    LEFT JOIN crews c ON c.id = wo.assigned_crew_id
+    ORDER BY
+      CASE wo.status
+        WHEN 'FLAGGED_FRAUD' THEN 1
+        WHEN 'PENDING_VERIFICATION' THEN 2
+        WHEN 'REPORTED' THEN 3
+        WHEN 'IN_PROGRESS' THEN 4
+        WHEN 'DISPATCHED' THEN 5
+        WHEN 'VERIFIED' THEN 6
+        ELSE 7
+      END,
+      wo.created_at DESC
+  `).all();
+  return rows.map(enrichWorkOrder);
+}
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'Batho Pele InfraTrack — Contractor Proof-of-Work & SLA Engine',
+    geofence_limit_m: GEOFENCE_RADIUS_METERS,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/dashboard/summary', (_req, res) => {
+  const orders = getAllEnrichedWorkOrders();
+  const crews = db.prepare('SELECT * FROM crews ORDER BY trust_score DESC').all();
+  const wards = db.prepare('SELECT * FROM wards ORDER BY ward_number ASC').all();
+  const certs = db.prepare('SELECT * FROM certificates ORDER BY issued_at DESC').all();
+  const waLogs = db.prepare('SELECT * FROM whatsapp_notifications ORDER BY sent_at DESC').all();
+
+  const verifiedOrders = orders.filter((o) => o.status === 'VERIFIED');
+  const pendingVerification = orders.filter((o) => o.status === 'PENDING_VERIFICATION');
+  const flaggedFraud = orders.filter((o) => o.status === 'FLAGGED_FRAUD' || o.invoice_status === 'BLOCKED_AUDIT');
+  const activeField = orders.filter((o) => ['DISPATCHED', 'IN_PROGRESS'].includes(o.status));
+  const unassigned = orders.filter((o) => o.status === 'REPORTED');
+
+  const completedOrVerified = orders.filter((o) => ['VERIFIED', 'PENDING_VERIFICATION'].includes(o.status));
+  const withinSlaCount = completedOrVerified.filter((o) => !o.sla_breached).length;
+  const slaCompliancePct = completedOrVerified.length
+    ? Math.round((withinSlaCount / completedOrVerified.length) * 100)
+    : 100;
+
+  const blockedFraudZar = flaggedFraud.reduce((acc, o) => acc + (o.claimed_cost_zar || o.estimated_cost_zar || 0), 0);
+  const approvedSpendZar = verifiedOrders.reduce((acc, o) => acc + (o.claimed_cost_zar || 0), 0);
+  const heldPendingZar = pendingVerification.reduce((acc, o) => acc + (o.claimed_cost_zar || o.estimated_cost_zar || 0), 0);
+
+  const byCategory = ['POTHOLE', 'WATER_LEAK', 'STREETLIGHT'].map((cat) => {
+    const list = orders.filter((o) => o.category === cat);
+    return {
+      category: cat,
+      total: list.length,
+      verified: list.filter((o) => o.status === 'VERIFIED').length,
+      active: list.filter((o) => ['REPORTED', 'DISPATCHED', 'IN_PROGRESS', 'PENDING_VERIFICATION'].includes(o.status)).length,
+      flagged: list.filter((o) => o.status === 'FLAGGED_FRAUD').length,
+    };
+  });
+
+  const clientEntities = [...new Set(orders.map((o) => o.client_entity))];
+
+  const wardStats = wards.map((w) => {
+    const wOrders = orders.filter((o) => o.ward_number === w.ward_number);
+    const wDone = wOrders.filter((o) => ['VERIFIED', 'PENDING_VERIFICATION'].includes(o.status));
+    const wWithinSla = wDone.filter((o) => !o.sla_breached).length;
+    return {
+      ...w,
+      total_jobs: wOrders.length,
+      open_jobs: wOrders.filter((o) => ['REPORTED', 'DISPATCHED', 'IN_PROGRESS'].includes(o.status)).length,
+      pending_verification: wOrders.filter((o) => o.status === 'PENDING_VERIFICATION').length,
+      verified_jobs: wOrders.filter((o) => o.status === 'VERIFIED').length,
+      flagged_fraud: wOrders.filter((o) => o.status === 'FLAGGED_FRAUD').length,
+      sla_pct: wDone.length ? Math.round((wWithinSla / wDone.length) * 100) : 100,
+      verified_spend_zar: wOrders
+        .filter((o) => o.status === 'VERIFIED')
+        .reduce((s, o) => s + (o.claimed_cost_zar || 0), 0),
+      blocked_fraud_zar: wOrders
+        .filter((o) => o.status === 'FLAGGED_FRAUD')
+        .reduce((s, o) => s + (o.claimed_cost_zar || 0), 0),
+    };
+  });
+
+  res.json({
+    municipality: 'Sedibeng District & Local Municipalities + SOE Subcontractors',
+    province: 'Gauteng South / Vaal',
+    geofence_limit_m: GEOFENCE_RADIUS_METERS,
+    client_entities: clientEntities,
+    kpis: {
+      total_orders: orders.length,
+      verified_count: verifiedOrders.length,
+      pending_verification_count: pendingVerification.length,
+      flagged_fraud_count: flaggedFraud.length,
+      active_field_count: activeField.length,
+      unassigned_count: unassigned.length,
+      sla_compliance_pct: slaCompliancePct,
+      active_crews_count: crews.filter((c) => ['ON_SITE', 'EN_ROUTE'].includes(c.status)).length,
+      total_crews_count: crews.length,
+      blocked_fraud_zar: blockedFraudZar,
+      approved_spend_zar: approvedSpendZar,
+      held_pending_zar: heldPendingZar,
+      certificates_issued_count: certs.length,
+      whatsapp_cards_sent_count: waLogs.length,
+    },
+    by_category: byCategory,
+    wards: wardStats,
+  });
+});
+
+app.get('/api/work-orders', (req, res) => {
+  const { category, status, ward, priority, crewId, clientEntity, q } = req.query;
+  let orders = getAllEnrichedWorkOrders();
+
+  if (category && category !== 'ALL') orders = orders.filter((o) => o.category === category);
+  if (status && status !== 'ALL') orders = orders.filter((o) => o.status === status);
+  if (ward && ward !== 'ALL') orders = orders.filter((o) => String(o.ward_number) === String(ward));
+  if (priority && priority !== 'ALL') orders = orders.filter((o) => o.priority === priority);
+  if (crewId && crewId !== 'ALL') orders = orders.filter((o) => o.assigned_crew_id === crewId);
+  if (clientEntity && clientEntity !== 'ALL') orders = orders.filter((o) => o.client_entity === clientEntity);
+  if (q && String(q).trim()) {
+    const term = String(q).trim().toLowerCase();
+    orders = orders.filter((o) =>
+      [o.id, o.title, o.suburb, o.street_address, o.crew_name, o.crew_csd_number, o.invoice_number, o.client_entity]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(term))
+    );
+  }
+
+  res.json({ work_orders: orders });
+});
+
+app.get('/api/work-orders/:id', (req, res) => {
+  const orders = getAllEnrichedWorkOrders();
+  const order = orders.find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'Work order not found' });
+
+  const logs = db
+    .prepare('SELECT * FROM audit_logs WHERE work_order_id = ? ORDER BY created_at DESC')
+    .all(req.params.id);
+
+  const certificate = db
+    .prepare('SELECT * FROM certificates WHERE work_order_id = ?')
+    .get(req.params.id) || null;
+
+  const whatsapp = db
+    .prepare('SELECT * FROM whatsapp_notifications WHERE work_order_id = ? ORDER BY sent_at DESC')
+    .all(req.params.id);
+
+  res.json({ work_order: order, audit_logs: logs, certificate, whatsapp_notifications: whatsapp });
+});
+
+app.post('/api/work-orders', (req, res) => {
+  const {
+    client_entity = 'Emfuleni Local Municipality',
+    category,
+    title,
+    description,
+    ward_number,
+    suburb,
+    street_address,
+    lat,
+    lng,
+    priority = 'HIGH',
+    assigned_crew_id = null,
+    reported_by = 'District PMU Dispatch',
+    estimated_cost_zar = 18500,
+    sla_hours = 24,
+  } = req.body || {};
+
+  if (!category || !DEPARTMENT_BY_CATEGORY[category]) {
+    return res.status(400).json({ error: 'Invalid category. Use POTHOLE, WATER_LEAK, or STREETLIGHT.' });
+  }
+  if (!title || !ward_number || !street_address) {
+    return res.status(400).json({ error: 'title, ward_number, and street_address are required.' });
+  }
+
+  const ward = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(Number(ward_number));
+  if (!ward) return res.status(400).json({ error: `Ward ${ward_number} does not exist.` });
+
+  const finalLat = Number.isFinite(Number(lat)) ? Number(lat) : ward.lat + (Math.random() - 0.5) * 0.004;
+  const finalLng = Number.isFinite(Number(lng)) ? Number(lng) : ward.lng + (Math.random() - 0.5) * 0.004;
+
+  const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
+  const id = `WO-2026-${seq}`;
+  const now = new Date().toISOString();
+  const status = assigned_crew_id ? 'DISPATCHED' : 'REPORTED';
+
+  db.prepare(`
+    INSERT INTO work_orders (
+      id, client_entity, category, department, title, description, ward_number, suburb, street_address,
+      lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
+      estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
+      created_at, dispatched_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'UNBILLED', '[]', 60, ?, ?)
+  `).run(
+    id,
+    client_entity,
+    category,
+    DEPARTMENT_BY_CATEGORY[category],
+    title.trim(),
+    (description || 'Dispatched with strict 20m GPS geofence & live camera proof-of-work lock.').trim(),
+    Number(ward_number),
+    (suburb || ward.name).trim(),
+    street_address.trim(),
+    finalLat,
+    finalLng,
+    priority,
+    status,
+    assigned_crew_id || null,
+    Number(sla_hours) || 24,
+    reported_by.trim(),
+    Number(estimated_cost_zar) || 18500,
+    now,
+    assigned_crew_id ? now : null
+  );
+
+  if (assigned_crew_id) {
+    db.prepare('UPDATE crews SET status = ?, last_ping_at = ? WHERE id = ?').run('EN_ROUTE', now, assigned_crew_id);
+  }
+
+  logAudit({
+    workOrderId: id,
+    crewId: assigned_crew_id || null,
+    actor: 'District PMU Dispatch',
+    actorRole: 'Operations Officer',
+    action: assigned_crew_id ? 'FAULT_LOGGED_AND_DISPATCHED' : 'FAULT_LOGGED',
+    severity: priority === 'CRITICAL' ? 'WARNING' : 'INFO',
+    details: `Logged ${category} job ${id} (${client_entity}) at ${street_address}, Ward ${ward_number} with 20m geofence lock.`,
+  });
+
+  const created = getAllEnrichedWorkOrders().find((o) => o.id === id);
+  res.status(201).json({ work_order: created });
+});
+
+app.patch('/api/work-orders/:id/dispatch', (req, res) => {
+  const { crew_id } = req.body || {};
+  const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(crew_id);
+  if (!crew) return res.status(400).json({ error: 'Selected contractor/crew not found' });
+  if (crew.status === 'SUSPENDED') {
+    return res.status(400).json({ error: `Cannot dispatch suspended contractor ${crew.name} (under SIU/MFMA hold).` });
+  }
+
+  const now = new Date().toISOString();
+  const nextStatus = wo.status === 'REPORTED' ? 'DISPATCHED' : wo.status;
+  db.prepare('UPDATE work_orders SET assigned_crew_id = ?, status = ?, dispatched_at = COALESCE(dispatched_at, ?) WHERE id = ?')
+    .run(crew.id, nextStatus, now, wo.id);
+  db.prepare('UPDATE crews SET status = ?, last_ping_at = ? WHERE id = ?').run('EN_ROUTE', now, crew.id);
+
+  logAudit({
+    workOrderId: wo.id,
+    crewId: crew.id,
+    actor: 'District PMU Dispatch',
+    actorRole: 'Operations Officer',
+    action: 'CONTRACTOR_DISPATCHED',
+    severity: 'INFO',
+    details: `Dispatched ${crew.name} (CSD ${crew.csd_number}) to ${wo.street_address}, Ward ${wo.ward_number}.`,
+  });
+
+  const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  res.json({ work_order: updated });
+});
+
+// Strict Field Contractor Submission: Live Camera Only + 20m Geofence + Min Repair Window
+app.post('/api/work-orders/:id/evidence', (req, res) => {
+  const {
+    stage,
+    lat,
+    lng,
+    captured_at,
+    photo_data_url,
+    capture_source = 'IN_APP_LIVE_CAMERA',
+    simulate_camera = false,
+    simulate_duplicate_hash = false,
+    materials_used,
+    claimed_cost_zar,
+    invoice_number,
+    crew_id,
+    offline_queued = false,
+  } = req.body || {};
+
+  const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const normalizedStage = String(stage || '').toUpperCase();
+  if (!['BEFORE', 'AFTER'].includes(normalizedStage)) {
+    return res.status(400).json({ error: 'stage must be BEFORE or AFTER' });
+  }
+  if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
+    return res.status(400).json({ error: 'Live GPS coordinates are mandatory.' });
+  }
+
+  const gpsLat = Number(lat);
+  const gpsLng = Number(lng);
+  const captureTime = captured_at || new Date().toISOString();
+  const distanceMeters = haversineMeters(wo.lat, wo.lng, gpsLat, gpsLng);
+
+  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(crew_id || wo.assigned_crew_id);
+  const crewName = crew?.name || 'Field Repair Crew';
+
+  let photoAsset;
+  if (simulate_duplicate_hash) {
+    const existingRef = db.prepare("SELECT after_photo_url, after_hash FROM work_orders WHERE id = 'WO-2026-1003'").get();
+    if (existingRef?.after_photo_url) {
+      photoAsset = { url: existingRef.after_photo_url, hash: existingRef.after_hash };
+    }
+  }
+
+  if (!photoAsset) {
+    if (photo_data_url) {
+      try {
+        photoAsset = saveUploadedBase64Photo(wo.id, normalizedStage, photo_data_url);
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+    } else if (simulate_camera) {
+      const fname = `${wo.id}_${normalizedStage.toLowerCase()}_${Date.now()}.svg`;
+      photoAsset = generateEvidenceSvg({
+        filename: fname,
+        workOrderId: wo.id,
+        category: wo.category,
+        stage: normalizedStage,
+        lat: gpsLat,
+        lng: gpsLng,
+        capturedAt: captureTime,
+        crewName,
+        suburb: `${wo.suburb}, Ward ${wo.ward_number}`,
+        spoofWarning: distanceMeters > GEOFENCE_RADIUS_METERS,
+      });
+    } else {
+      return res.status(400).json({ error: 'In-app live camera capture is required (gallery uploads are disabled).' });
+    }
+  }
+
+  const now = new Date().toISOString();
+
+  if (normalizedStage === 'BEFORE') {
+    db.prepare(`
+      UPDATE work_orders
+      SET before_photo_url = ?, before_lat = ?, before_lng = ?, before_captured_at = ?,
+          before_distance_m = ?, before_hash = ?, before_capture_source = ?,
+          status = CASE WHEN status IN ('REPORTED','DISPATCHED') THEN 'IN_PROGRESS' ELSE status END
+      WHERE id = ?
+    `).run(photoAsset.url, gpsLat, gpsLng, captureTime, distanceMeters, photoAsset.hash, capture_source, wo.id);
+
+    if (crew) {
+      db.prepare('UPDATE crews SET status = ?, current_lat = ?, current_lng = ?, last_ping_at = ? WHERE id = ?')
+        .run('ON_SITE', gpsLat, gpsLng, now, crew.id);
+    }
+  } else {
+    const finalClaimed = Number(claimed_cost_zar) > 0 ? Number(claimed_cost_zar) : wo.estimated_cost_zar;
+    const finalInvoice = invoice_number || wo.invoice_number || `INV-${wo.id.replace('WO-', '')}`;
+    const finalMaterials = materials_used || wo.materials_used || 'Standard municipal repair consumables';
+
+    db.prepare(`
+      UPDATE work_orders
+      SET after_photo_url = ?, after_lat = ?, after_lng = ?, after_captured_at = ?,
+          after_distance_m = ?, after_hash = ?, after_capture_source = ?, completed_at = ?,
+          materials_used = ?, claimed_cost_zar = ?, invoice_number = ?
+      WHERE id = ?
+    `).run(
+      photoAsset.url,
+      gpsLat,
+      gpsLng,
+      captureTime,
+      distanceMeters,
+      photoAsset.hash,
+      capture_source,
+      now,
+      finalMaterials,
+      finalClaimed,
+      finalInvoice,
+      wo.id
+    );
+
+    if (crew) {
+      db.prepare('UPDATE crews SET status = ?, current_lat = ?, current_lng = ?, last_ping_at = ? WHERE id = ?')
+        .run('IDLE', gpsLat, gpsLng, now, crew.id);
+    }
+  }
+
+  const refreshed = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(wo.id);
+  const evaluation = evaluateWorkOrderFraud(db, refreshed);
+
+  let nextStatus = refreshed.status;
+  let nextInvoiceStatus = refreshed.invoice_status;
+
+  if (evaluation.autoFlagFraud) {
+    nextStatus = 'FLAGGED_FRAUD';
+    nextInvoiceStatus = 'BLOCKED_AUDIT';
+    if (crew) {
+      db.prepare('UPDATE crews SET trust_score = MAX(10, trust_score - 25) WHERE id = ?').run(crew.id);
+    }
+  } else if (normalizedStage === 'AFTER') {
+    nextStatus = 'PENDING_VERIFICATION';
+    nextInvoiceStatus = 'HELD_PENDING_PROOF';
+  }
+
+  db.prepare(`
+    UPDATE work_orders
+    SET fraud_flags = ?, verification_score = ?, repair_duration_min = ?, status = ?, invoice_status = ?
+    WHERE id = ?
+  `).run(
+    JSON.stringify(evaluation.flags),
+    evaluation.verificationScore,
+    evaluation.durationMin,
+    nextStatus,
+    nextInvoiceStatus,
+    wo.id
+  );
+
+  logAudit({
+    workOrderId: wo.id,
+    crewId: crew?.id || null,
+    actor: crew?.lead_name || 'Contractor Foreman',
+    actorRole: offline_queued ? 'Field PWA (Offline Sync)' : 'Field PWA (Live Cam)',
+    action: evaluation.autoFlagFraud ? 'ANTI_FRAUD_BLOCK_TRIGGERED' : `${normalizedStage}_LIVE_CAM_SUBMITTED`,
+    severity: evaluation.autoFlagFraud ? 'CRITICAL' : 'INFO',
+    details: evaluation.autoFlagFraud
+      ? `BLOCKED ${wo.id}: ${evaluation.flags.map((f) => f.title).join('; ')} (GPS: ${distanceMeters}m vs 20m limit). Certificate & payout locked.`
+      : `Submitted ${normalizedStage} live-cam proof for ${wo.id} (${distanceMeters}m ≤ 20m, score ${evaluation.verificationScore}/100).${offline_queued ? ' Synced from offline queue.' : ''}`,
+  });
+
+  const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  res.json({ work_order: updated, evaluation });
+});
+
+// Municipal Manager / PMU Verification -> Automatically Issues MFMA Completion Certificate + Auto-Dispatches Councillor WhatsApp Card
+app.post('/api/work-orders/:id/verify', (req, res) => {
+  const { decision, notes = '', verifier_name = 'M. Nkomo (Director: Infrastructure & PMU)' } = req.body || {};
+  const wo = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const action = String(decision || '').toUpperCase();
+  if (!['APPROVE', 'REJECT', 'ESCALATE_SIU'].includes(action)) {
+    return res.status(400).json({ error: 'decision must be APPROVE, REJECT, or ESCALATE_SIU' });
+  }
+
+  const now = new Date().toISOString();
+  let newStatus = wo.status;
+  let newInvoiceStatus = wo.invoice_status;
+  let certNumber = wo.certificate_number;
+  let issuedCertificate = null;
+  let whatsappNotification = null;
+  let severity = 'SUCCESS';
+  let auditAction = 'CERTIFICATE_ISSUED';
+
+  if (action === 'APPROVE') {
+    newStatus = 'VERIFIED';
+    newInvoiceStatus = 'APPROVED_FOR_PAYMENT';
+
+    // Issue unique cryptographic Completion Certificate if not already issued
+    if (!certNumber) {
+      const certCount = db.prepare('SELECT COUNT(*) as c FROM certificates').get().c + 101;
+      certNumber = `CERT-MFMA-2026-0${certCount}`;
+    }
+    const verifiedAmount = wo.claimed_cost_zar || wo.estimated_cost_zar;
+    const seal = sha256Hex(`${certNumber}|${wo.id}|${wo.before_hash}|${wo.after_hash}|${verifiedAmount}`);
+
+    db.prepare(`
+      INSERT OR REPLACE INTO certificates (
+        cert_number, work_order_id, client_entity, contractor_name, csd_number, invoice_number,
+        verified_amount_zar, before_distance_m, after_distance_m, repair_duration_min,
+        before_hash, after_hash, certificate_sha256, issued_by, issued_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      certNumber,
+      wo.id,
+      wo.client_entity,
+      wo.crew_name || 'Contractor',
+      wo.crew_csd_number || '',
+      wo.invoice_number || `INV-${wo.id}`,
+      verifiedAmount,
+      wo.before_distance_m,
+      wo.after_distance_m,
+      wo.repair_duration_min,
+      wo.before_hash,
+      wo.after_hash,
+      seal,
+      verifier_name,
+      now
+    );
+
+    issuedCertificate = db.prepare('SELECT * FROM certificates WHERE cert_number = ?').get(certNumber);
+
+    // Automatically send Verified Proof Card to Ward Councillor's WhatsApp!
+    const ward = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(wo.ward_number);
+    const waBody = buildCouncillorWhatsAppMessage(wo, ward, certNumber);
+    const waInfo = db.prepare(`
+      INSERT INTO whatsapp_notifications (
+        work_order_id, recipient_name, recipient_role, recipient_phone, ward_number,
+        message_body, certificate_number, delivery_status, sent_at
+      ) VALUES (?, ?, 'Ward Councillor', ?, ?, ?, ?, 'DELIVERED_WHATSAPP', ?)
+    `).run(
+      wo.id,
+      ward?.councillor_name || `Ward ${wo.ward_number} Councillor`,
+      ward?.councillor_whatsapp || '+27820000000',
+      wo.ward_number,
+      waBody,
+      certNumber,
+      now
+    );
+    whatsappNotification = db.prepare('SELECT * FROM whatsapp_notifications WHERE id = ?').get(waInfo.lastInsertRowid);
+
+    if (wo.assigned_crew_id) {
+      db.prepare('UPDATE crews SET trust_score = MIN(100, trust_score + 2) WHERE id = ?').run(wo.assigned_crew_id);
+    }
+  } else if (action === 'REJECT') {
+    newStatus = 'REJECTED';
+    newInvoiceStatus = 'BLOCKED_AUDIT';
+    severity = 'WARNING';
+    auditAction = 'WORK_REJECTED_REWORK_ORDERED';
+  } else if (action === 'ESCALATE_SIU') {
+    newStatus = 'FLAGGED_FRAUD';
+    newInvoiceStatus = 'BLOCKED_AUDIT';
+    severity = 'CRITICAL';
+    auditAction = 'ESCALATED_TO_SIU_AND_AGSA';
+    if (wo.assigned_crew_id) {
+      db.prepare("UPDATE crews SET status = 'SUSPENDED', trust_score = MAX(5, trust_score - 30) WHERE id = ?").run(wo.assigned_crew_id);
+    }
+  }
+
+  db.prepare(`
+    UPDATE work_orders
+    SET status = ?, invoice_status = ?, certificate_number = ?, verified_by = ?, verification_notes = ?, verified_at = ?
+    WHERE id = ?
+  `).run(newStatus, newInvoiceStatus, certNumber, verifier_name, notes || `Decision: ${action}`, now, wo.id);
+
+  logAudit({
+    workOrderId: wo.id,
+    crewId: wo.assigned_crew_id,
+    actor: verifier_name,
+    actorRole: 'PMU / Finance Gatekeeper',
+    action: auditAction,
+    severity,
+    details:
+      action === 'APPROVE'
+        ? `Issued ${certNumber} (R${(wo.claimed_cost_zar || wo.estimated_cost_zar).toLocaleString()}) & auto-dispatched WhatsApp Proof Card to ${wo.councillor_name}. ${notes}`.trim()
+        : `${action} on ${wo.id} (Invoice ${wo.invoice_number || 'N/A'}). ${notes}`.trim(),
+  });
+
+  const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  res.json({ work_order: updated, certificate: issuedCertificate, whatsapp_notification: whatsappNotification });
+});
+
+// Completion Certificates & Finance Batch Payout Gate
+app.get('/api/certificates', (_req, res) => {
+  const certs = db.prepare(`
+    SELECT
+      cert.*,
+      wo.title,
+      wo.category,
+      wo.ward_number,
+      wo.suburb,
+      wo.street_address,
+      wo.before_photo_url,
+      wo.after_photo_url,
+      wo.before_captured_at,
+      wo.after_captured_at,
+      w.councillor_name,
+      w.councillor_whatsapp
+    FROM certificates cert
+    JOIN work_orders wo ON wo.id = cert.work_order_id
+    LEFT JOIN wards w ON w.ward_number = wo.ward_number
+    ORDER BY cert.issued_at DESC
+  `).all();
+  res.json({ certificates: certs });
+});
+
+// Audit-Ready Finance Payout Batch CSV (STRICTLY certified & verified jobs ONLY!)
+app.get('/api/certificates/export-batch', (_req, res) => {
+  const certs = db.prepare(`
+    SELECT
+      cert.*,
+      wo.category,
+      wo.ward_number,
+      wo.street_address
+    FROM certificates cert
+    JOIN work_orders wo ON wo.id = cert.work_order_id
+    WHERE wo.status = 'VERIFIED' AND wo.invoice_status = 'APPROVED_FOR_PAYMENT'
+    ORDER BY cert.issued_at DESC
+  `).all();
+
+  const headers = [
+    'CertificateNumber', 'WorkOrderID', 'ClientEntity', 'ContractorName', 'CSDNumber',
+    'InvoiceNumber', 'CertifiedPayoutZAR', 'Category', 'Ward', 'StreetAddress',
+    'BeforeGPSMeters', 'AfterGPSMeters', 'RepairDurationMin', 'CertificateSHA256', 'IssuedBy', 'IssuedAt',
+  ];
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [headers.join(',')];
+  for (const c of certs) {
+    lines.push(
+      [
+        c.cert_number, c.work_order_id, c.client_entity, c.contractor_name, c.csd_number,
+        c.invoice_number, c.verified_amount_zar, c.category, c.ward_number, c.street_address,
+        c.before_distance_m, c.after_distance_m, c.repair_duration_min, c.certificate_sha256,
+        c.issued_by, c.issued_at,
+      ].map(esc).join(',')
+    );
+  }
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="mfma-verified-payout-batch-certificates.csv"');
+  res.send(lines.join('\n'));
+});
+
+// WhatsApp Ward Councillor Proof Notifications
+app.get('/api/whatsapp/notifications', (_req, res) => {
+  const rows = db.prepare(`
+    SELECT
+      wn.*,
+      wo.title,
+      wo.client_entity,
+      wo.before_photo_url,
+      wo.after_photo_url,
+      wo.street_address,
+      wo.suburb,
+      wo.before_distance_m,
+      wo.after_distance_m,
+      wo.repair_duration_min,
+      wo.claimed_cost_zar
+    FROM whatsapp_notifications wn
+    JOIN work_orders wo ON wo.id = wn.work_order_id
+    ORDER BY wn.sent_at DESC
+  `).all();
+  res.json({ notifications: rows });
+});
+
+app.post('/api/work-orders/:id/whatsapp-send', (req, res) => {
+  const { recipient_name, recipient_phone, recipient_role = 'Ward Councillor' } = req.body || {};
+  const wo = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const ward = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(wo.ward_number);
+  const name = recipient_name || ward?.councillor_name || `Ward ${wo.ward_number} Councillor`;
+  const phone = recipient_phone || ward?.councillor_whatsapp || '+27820000000';
+  const body = buildCouncillorWhatsAppMessage(wo, ward, wo.certificate_number);
+  const now = new Date().toISOString();
+
+  const info = db.prepare(`
+    INSERT INTO whatsapp_notifications (
+      work_order_id, recipient_name, recipient_role, recipient_phone, ward_number,
+      message_body, certificate_number, delivery_status, sent_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'DELIVERED_WHATSAPP', ?)
+  `).run(wo.id, name, recipient_role, phone, wo.ward_number, body, wo.certificate_number || null, now);
+
+  logAudit({
+    workOrderId: wo.id,
+    crewId: wo.assigned_crew_id,
+    actor: 'WhatsApp Proof Bridge',
+    actorRole: 'Councillor Comms Bot',
+    action: 'WHATSAPP_PROOF_DISPATCHED',
+    severity: 'SUCCESS',
+    details: `Dispatched verified Before & After WhatsApp Proof Card for ${wo.id} to ${name} (${phone}).`,
+  });
+
+  const cleanDigits = String(phone).replace(/[^0-9]/g, '');
+  const waUrl = `https://wa.me/${cleanDigits}?text=${encodeURIComponent(body)}`;
+  const record = db.prepare('SELECT * FROM whatsapp_notifications WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ notification: record, wa_url: waUrl });
+});
+
+app.get('/api/crews', (_req, res) => {
+  const crews = db.prepare('SELECT * FROM crews ORDER BY trust_score DESC').all();
+  const orders = db.prepare('SELECT assigned_crew_id, status, claimed_cost_zar FROM work_orders').all();
+
+  const enriched = crews.map((c) => {
+    const mine = orders.filter((o) => o.assigned_crew_id === c.id);
+    return {
+      ...c,
+      active_jobs: mine.filter((o) => ['DISPATCHED', 'IN_PROGRESS'].includes(o.status)).length,
+      verified_jobs: mine.filter((o) => o.status === 'VERIFIED').length,
+      flagged_jobs: mine.filter((o) => o.status === 'FLAGGED_FRAUD').length,
+      blocked_billing_zar: mine
+        .filter((o) => o.status === 'FLAGGED_FRAUD')
+        .reduce((s, o) => s + (o.claimed_cost_zar || 0), 0),
+    };
+  });
+
+  res.json({ crews: enriched });
+});
+
+app.get('/api/audit-logs', (req, res) => {
+  const limit = Math.min(200, Number(req.query.limit) || 60);
+  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT ?').all(limit);
+  res.json({ audit_logs: logs });
+});
+
+app.get('/api/reports/export', (_req, res) => {
+  const orders = getAllEnrichedWorkOrders();
+  const headers = [
+    'WorkOrderID', 'ClientEntity', 'Category', 'Ward', 'Suburb', 'StreetAddress',
+    'Priority', 'Status', 'ContractorName', 'CSDNumber', 'InvoiceNumber', 'InvoiceStatus',
+    'CertificateNumber', 'EstimatedZAR', 'ClaimedZAR', 'BeforeDistanceM', 'AfterDistanceM',
+    'RepairDurationMin', 'VerificationScore', 'FraudFlags', 'CreatedAt', 'VerifiedAt',
+  ];
+
+  const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [headers.join(',')];
+
+  for (const o of orders) {
+    lines.push(
+      [
+        o.id, o.client_entity, o.category, o.ward_number, o.suburb, o.street_address,
+        o.priority, o.status, o.crew_name || 'Unassigned', o.crew_csd_number || '',
+        o.invoice_number || '', o.invoice_status, o.certificate_number || '',
+        o.estimated_cost_zar, o.claimed_cost_zar, o.before_distance_m ?? '',
+        o.after_distance_m ?? '', o.repair_duration_min ?? '', o.verification_score,
+        o.fraud_flags.map((f) => f.code).join('|'), o.created_at, o.verified_at || '',
+      ].map(escapeCsv).join(',')
+    );
+  }
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="batho-pele-infratrack-full-audit.csv"');
+  res.send(lines.join('\n'));
+});
+
+app.post('/api/admin/reset-demo', (_req, res) => {
+  seedDatabase({ forceReset: true });
+  res.json({ ok: true, message: 'Demo municipal & SOE dataset reset successfully.' });
+});
+
+if (fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  app.get('/{*splat}', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    res.sendFile(path.join(DIST_DIR, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`Batho Pele InfraTrack API listening on http://localhost:${PORT}`);
+});

@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.sa-flag-ribbon {
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    #007749 0%,
+    #007749 32%,
+    #FFB81C 32%,
+    #FFB81C 46%,
+    #0f172a 46%,
+    #0f172a 58%,
+    #DE3831 58%,
+    #DE3831 78%,
+    #002395 78%,
+    #002395 100%
+  );
+}
+
+.leaflet-container {
+  font-family: 'Inter', sans-serif !important;
+  z-index: 10;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px !important;
+  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22) !important;
+  padding: 0 !important;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+  width: 275px !important;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.marker-pulse-ring {
+  animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+/* Clean Audit-Ready PDF Certificate Print Rules */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printable-certificate,
+  .printable-certificate * {
+    visibility: visible;
+  }
+  .printable-certificate {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

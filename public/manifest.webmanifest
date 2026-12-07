@@ -1,0 +1,18 @@
+{
+  "name": "Batho Pele InfraTrack — Municipal Dispatch",
+  "short_name": "InfraTrack ZA",
+  "description": "South African municipal infrastructure maintenance fleet and field-team dispatch tracker with GPS photo verification.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#007749",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
