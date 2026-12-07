@@ -475,11 +475,11 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
 
       {/* Right Side: Rugged Field Mobile Frame */}
       <div className="lg:col-span-7">
-        <div className="bg-slate-900 rounded-[28px] p-3 shadow-2xl border-4 border-slate-800 max-w-md mx-auto">
-          <div className="bg-slate-50 rounded-[20px] overflow-hidden min-h-[640px] flex flex-col">
-            {/* Phone Header */}
-            <div className="bg-slate-900 text-white px-4 py-3.5">
-              <div className="flex items-center justify-between text-[10px] text-emerald-300 font-mono mb-1.5">
+        <div className="bg-[#1A1D1A] rounded-[24px] p-2.5 shadow-xl border-4 border-[#333633] max-w-md mx-auto">
+          <div className="bg-[#F4F4EF] rounded-[18px] overflow-hidden min-h-[640px] flex flex-col">
+            {/* Official SA Government Field Header */}
+            <div className="bg-[#005A32] text-white px-4 py-3.5 border-b-4 border-[#C59B27]">
+              <div className="flex items-center justify-between text-[10px] text-[#FFB81C] font-mono mb-1.5">
                 <span>20m GEOFENCE • LIVE CAM ONLY</span>
                 <span>{offlineMode ? 'OFFLINE MODE' : 'PWA READY'}</span>
               </div>

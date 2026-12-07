@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  GEOFENCE_RADIUS_METERS,
+  haversineMeters,
+  evaluateWorkOrderFraud,
+  getMinRepairMinutes,
+} from '../verification.js';
+import {
+  authenticateUser,
+  verifySessionToken,
+} from '../auth.js';
+import { parseInboundResidentWhatsApp } from '../integrations/whatsappCloud.js';
+import { verifyCsdSupplier } from '../integrations/csdClient.js';
+
+function createTempDb() {
+  const mem = new DatabaseSync(':memory:');
+  mem.exec(`
+    CREATE TABLE work_orders (
+      id TEXT PRIMARY KEY,
+      street_address TEXT,
+      client_entity TEXT,
+      before_hash TEXT,
+      after_hash TEXT
+    );
+  `);
+  return mem;
+}
+
+test('Haversine distance accurately enforces 20m geofence threshold', () => {
+  assert.equal(GEOFENCE_RADIUS_METERS, 20);
+  const onSite = haversineMeters(-26.6731, 27.9261, -26.67315, 27.92616);
+  const offSite = haversineMeters(-26.6731, 27.9261, -26.6736, 27.9261);
+  assert.ok(onSite <= 20, `Expected <=20m, got ${onSite}m`);
+  assert.ok(offSite > 20, `Expected >20m, got ${offSite}m`);
+});
+
+test('Proof-of-Work engine flags GPS spoof, recycled photo hash, rush duration, and gallery upload', () => {
+  const mem = createTempDb();
+  mem
+    .prepare('INSERT INTO work_orders (id, street_address, client_entity, before_hash, after_hash) VALUES (?, ?, ?, ?, ?)')
+    .run('WO-2026-1003', 'Voortrekker St', 'Eskom Subcontractors', 'hash_b_old', 'hash_recycled_999');
+
+  const now = Date.now();
+  const res = evaluateWorkOrderFraud(mem, {
+    id: 'WO-2026-9999',
+    category: 'POTHOLE',
+    before_photo_url: '/uploads/b.jpg',
+    before_distance_m: 12,
+    before_hash: 'hash_new_before',
+    before_capture_source: 'IN_APP_LIVE_CAMERA',
+    before_captured_at: new Date(now - 3 * 60000).toISOString(),
+    after_photo_url: '/uploads/a.jpg',
+    after_distance_m: 140,
+    after_hash: 'hash_recycled_999',
+    after_capture_source: 'GALLERY_UPLOAD',
+    after_captured_at: new Date(now).toISOString(),
+    estimated_cost_zar: 20000,
+    claimed_cost_zar: 32000,
+  });
+
+  assert.equal(res.autoFlagFraud, true);
+  const codes = res.flags.map((f) => f.code);
+  assert.ok(codes.includes('GPS_MISMATCH_AFTER'));
+  assert.ok(codes.includes('GALLERY_UPLOAD_AFTER'));
+  assert.ok(codes.includes('DUPLICATE_PHOTO_HASH'));
+  assert.ok(codes.includes('IMPLAUSIBLE_DURATION'));
+  assert.ok(codes.includes('COST_VARIANCE_HIGH'));
+});
+
+test('Clean on-site repair within 20m and above minimum repair window passes with 100/100', () => {
+  const mem = createTempDb();
+  const now = Date.now();
+  const res = evaluateWorkOrderFraud(mem, {
+    id: 'WO-2026-2001',
+    category: 'WATER_LEAK',
+    before_photo_url: '/uploads/b.jpg',
+    before_distance_m: 8,
+    before_hash: 'unique_b',
+    before_capture_source: 'IN_APP_LIVE_CAMERA',
+    before_captured_at: new Date(now - (getMinRepairMinutes('WATER_LEAK') + 25) * 60000).toISOString(),
+    after_photo_url: '/uploads/a.jpg',
+    after_distance_m: 11,
+    after_hash: 'unique_a',
+    after_capture_source: 'IN_APP_LIVE_CAMERA',
+    after_captured_at: new Date(now).toISOString(),
+    estimated_cost_zar: 22000,
+    claimed_cost_zar: 21500,
+  });
+
+  assert.equal(res.autoFlagFraud, false);
+  assert.equal(res.flags.length, 0);
+  assert.equal(res.verificationScore, 100);
+});
+
+test('HS256 JWT RBAC enforces MFMA Section 65 Segregation of Duties', () => {
+  const cfo = authenticateUser('cfo@sedibeng.gov.za', 'Password123!');
+  const dispatcher = authenticateUser('dispatch@sedibeng.gov.za', 'Password123!');
+  assert.ok(cfo && dispatcher);
+
+  const decodedCfo = verifySessionToken(cfo.token);
+  const decodedDispatcher = verifySessionToken(dispatcher.token);
+  assert.equal(decodedCfo.canApprovePayment, true);
+  assert.equal(decodedCfo.canDispatch, false);
+  assert.equal(decodedDispatcher.canDispatch, true);
+  assert.equal(decodedDispatcher.canApprovePayment, false);
+
+  // Tampered token must fail signature check
+  assert.equal(verifySessionToken(`${cfo.token}tampered`), null);
+});
+
+test('Inbound WhatsApp Bot parser classifies fault reports and Crowd-QA verdicts', () => {
+  const leak = parseInboundResidentWhatsApp('WATER Ward 18 Bapedi St burst pipe');
+  assert.equal(leak.intent, 'REPORT_FAULT');
+  assert.equal(leak.category, 'WATER_LEAK');
+  assert.equal(leak.wardNumber, 18);
+
+  const confirm = parseInboundResidentWhatsApp('CONFIRM WO-2026-1006 fixed smoothly');
+  assert.equal(confirm.intent, 'CROWD_QA_CONFIRM');
+  assert.equal(confirm.workOrderId, 'WO-2026-1006');
+
+  const dispute = parseInboundResidentWhatsApp('DISPUTE WO-2026-1007 pipe still leaking');
+  assert.equal(dispute.intent, 'CROWD_QA_DISPUTE');
+  assert.equal(dispute.workOrderId, 'WO-2026-1007');
+});
+
+test('National Treasury CSD adapter distinguishes tax-compliant vs restricted defaulters', async () => {
+  const good = await verifyCsdSupplier('MAAA0814209');
+  const bad = await verifyCsdSupplier('MAAA0641290');
+  assert.equal(good.taxComplianceStatus, 'COMPLIANT');
+  assert.equal(good.restrictedSupplier, false);
+  assert.equal(bad.taxComplianceStatus, 'NON_COMPLIANT');
+  assert.equal(bad.restrictedSupplier, true);
+});

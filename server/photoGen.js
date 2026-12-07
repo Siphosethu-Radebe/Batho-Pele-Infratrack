@@ -169,6 +169,9 @@ export function saveUploadedBase64Photo(workOrderId, stage, dataUrl) {
   const rawExt = match[1].toLowerCase();
   const ext = rawExt === 'jpeg' ? 'jpg' : rawExt === 'svg+xml' ? 'svg' : rawExt;
   const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > 8 * 1024 * 1024) {
+    throw new Error('Photo exceeds 8MB maximum municipal upload size.');
+  }
   const hash = sha256Hex(buffer);
   const safeId = workOrderId.replace(/[^a-zA-Z0-9_-]/g, '');
   const filename = `${safeId}_${stage.toLowerCase()}_${Date.now()}.${ext}`;

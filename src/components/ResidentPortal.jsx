@@ -54,11 +54,19 @@ export default function ResidentPortal({ onGlobalRefresh }) {
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [copiedCase, setCopiedCase] = useState(false);
 
-  // Live Case Number Tracker state
+  // Live Case Number Tracker state + Remembered "My Cases" in localStorage
+  const [myCases, setMyCases] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('batho_pele_my_cases_v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
   const [trackInput, setTrackInput] = useState('');
   const [trackedCase, setTrackedCase] = useState(null);
   const [trackError, setTrackError] = useState('');
   const [trackLoading, setTrackLoading] = useState(false);
+  const [galleryStatusFilter, setGalleryStatusFilter] = useState('ALL'); // ALL | FIXED_VERIFIED | ACTIVE
 
   // Crowd-QA Dispute / Confirm inline state
   const [qaName, setQaName] = useState('Sipho Ndlovu (Ward Resident)');
@@ -87,7 +95,11 @@ export default function ResidentPortal({ onGlobalRefresh }) {
   const qaEligibleItems = items.filter(
     (i) => i.after_photo_url && ['FIXED_AWAITING_QA', 'FIXED_VERIFIED', 'UNDER_QUALITY_AUDIT'].includes(i.public_status)
   );
-  const verifiedGalleryItems = items.filter((i) => i.public_status === 'FIXED_VERIFIED');
+  const wardBrowseItems = items.filter((i) => {
+    if (galleryStatusFilter === 'FIXED_VERIFIED') return i.public_status === 'FIXED_VERIFIED';
+    if (galleryStatusFilter === 'ACTIVE') return ['REPORTED', 'CREW_DISPATCHED', 'CREW_ON_SITE', 'FIXED_AWAITING_QA'].includes(i.public_status);
+    return true;
+  });
 
   // Pre-fills coordinates 18m from active Boipatong burst pipe (WO-2026-1012) to showcase Smart 50m Duplicate Merge
   const fillDuplicateMergeDemo = () => {
@@ -164,6 +176,13 @@ export default function ResidentPortal({ onGlobalRefresh }) {
       });
       setReportResult(res);
       setResidentPhoto(null);
+      if (res.case_number) {
+        setMyCases((prev) => {
+          const updated = [res.case_number, ...prev.filter((c) => c !== res.case_number)].slice(0, 6);
+          localStorage.setItem('batho_pele_my_cases_v1', JSON.stringify(updated));
+          return updated;
+        });
+      }
       await loadFeed();
       onGlobalRefresh?.();
     } catch (err) {
@@ -279,14 +298,20 @@ export default function ResidentPortal({ onGlobalRefresh }) {
               {trackLoading ? 'Looking up...' : 'Track Case'}
             </button>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px]">
-            <span className="text-[#636965] hidden md:inline">Try:</span>
-            {['BP-2026-W31-1001', 'BP-2026-W18-1012'].map((sample) => (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-[#636965] font-semibold">
+              {myCases.length > 0 ? 'My Cases:' : 'Sample Cases:'}
+            </span>
+            {(myCases.length > 0 ? myCases : ['BP-2026-W31-1001', 'BP-2026-W18-1012']).map((sample) => (
               <button
                 key={sample}
                 type="button"
                 onClick={() => handleTrackCase(sample)}
-                className="font-mono text-[10px] font-bold px-2 py-1 bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] rounded-[2px] cursor-pointer"
+                className={`font-mono text-[10px] font-bold px-2 py-1 border rounded-[2px] cursor-pointer ${
+                  myCases.includes(sample)
+                    ? 'bg-[#E8F2EC] hover:bg-[#D4E9DC] text-[#005A32] border-[#005A32]'
+                    : 'bg-[#F4F4EF] hover:bg-[#E8F2EC] border-[#D4D2C7]'
+                }`}
               >
                 {sample}
               </button>
@@ -890,18 +915,24 @@ export default function ResidentPortal({ onGlobalRefresh }) {
                   .filter((i) => ['REPORTED', 'CREW_DISPATCHED', 'CREW_ON_SITE'].includes(i.public_status))
                   .slice(0, 5)
                   .map((hot) => (
-                    <div key={hot.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <button
+                      key={hot.id}
+                      type="button"
+                      onClick={() => handleTrackCase(hot.case_number || hot.id)}
+                      className="w-full text-left p-3 rounded-[3px] bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] text-xs transition cursor-pointer"
+                    >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-slate-700">{hot.id}</span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">
+                        <span className="font-mono font-bold text-[#005A32]">{hot.case_number || hot.id}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] bg-[#FFF9E6] border border-[#C59B27] text-[#5C4300] font-bold text-[10px]">
                           <Users className="w-3 h-3" /> {hot.resident_reports_count} Residents
                         </span>
                       </div>
-                      <div className="font-bold text-slate-900 mt-1">{hot.title}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        Ward {hot.ward_number} • {hot.street_address}
+                      <div className="font-bold text-[#1A1D1A] mt-1">{hot.title}</div>
+                      <div className="text-[11px] text-[#4B524D] mt-0.5 flex items-center justify-between">
+                        <span>Ward {hot.ward_number} • {hot.street_address}</span>
+                        <span className="font-bold text-[#005A32] underline">Track →</span>
                       </div>
-                    </div>
+                    </button>
                   ))}
               </div>
             </div>
@@ -909,16 +940,16 @@ export default function ResidentPortal({ onGlobalRefresh }) {
         </div>
       )}
 
-      {/* TAB 3: PUBLIC WARD PROOF-OF-DELIVERY GALLERY */}
+      {/* TAB 3: ALL WARD REPORTED CASES & PROOF-OF-DELIVERY GALLERY */}
       {tab === 'WARD_PROOF' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-[3px] border border-[#D4D2C7] p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Public Ward Service-Delivery Proof Gallery
+              <h2 className="font-gov-serif text-sm font-black text-[#1A1D1A]">
+                All Ward Reported Cases & Verified Proof-of-Delivery ({wardBrowseItems.length})
               </h2>
-              <p className="text-xs text-slate-500">
-                Transparent Before & After verified repairs in your ward (contractor pricing & internal audit flags remain private to Finance).
+              <p className="text-xs text-[#4B524D]">
+                Browse every open, in-progress, and verified fixed case in your ward — click any case to open its live 4-step tracker.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -928,14 +959,23 @@ export default function ResidentPortal({ onGlobalRefresh }) {
                   type="text"
                   value={searchRef}
                   onChange={(e) => setSearchRef(e.target.value)}
-                  placeholder="Track Ref # or street..."
-                  className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs w-48"
+                  placeholder="Case # or street..."
+                  className="pl-8 pr-3 py-1.5 rounded-[2px] border border-[#B8B6AA] text-xs w-44"
                 />
               </div>
               <select
+                value={galleryStatusFilter}
+                onChange={(e) => setGalleryStatusFilter(e.target.value)}
+                className="rounded-[2px] border border-[#B8B6AA] px-2.5 py-1.5 text-xs bg-white font-semibold"
+              >
+                <option value="ALL">All Ward Cases</option>
+                <option value="ACTIVE">Open / In Progress</option>
+                <option value="FIXED_VERIFIED">Verified Fixed ✓</option>
+              </select>
+              <select
                 value={selectedWard}
                 onChange={(e) => setSelectedWard(e.target.value)}
-                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white"
+                className="rounded-[2px] border border-[#B8B6AA] px-2.5 py-1.5 text-xs bg-white"
               >
                 <option value="ALL">All Wards</option>
                 {wards.map((w) => (
@@ -948,51 +988,76 @@ export default function ResidentPortal({ onGlobalRefresh }) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {verifiedGalleryItems.map((item) => (
-              <div key={item.id} className="bg-white rounded-2xl border border-emerald-200 shadow-2xs overflow-hidden flex flex-col justify-between">
-                <div>
-                  <div className="px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
-                    <span className="font-mono text-xs font-extrabold text-emerald-900">Ward {item.ward_number} • {item.id}</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
-                      Verified Fixed ✓
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1 p-2 bg-slate-100">
-                    <img src={item.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover rounded" />
-                    <img src={item.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded" />
-                  </div>
-                  <div className="p-4 space-y-1.5 text-xs">
-                    <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded border ${CATEGORY_META[item.category]?.bgClass}`}>
-                      {CATEGORY_META[item.category]?.label}
-                    </span>
-                    <h3 className="font-extrabold text-slate-900 text-sm">{item.title}</h3>
-                    <p className="text-[11px] text-slate-500">{item.street_address}, {item.suburb}</p>
-                    <div className="pt-2 flex items-center justify-between text-[11px] text-slate-600 border-t border-slate-100">
-                      <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                        <ThumbsUp className="w-3.5 h-3.5" /> {item.resident_confirmations} residents confirmed
+            {wardBrowseItems.map((item) => {
+              const st = PUBLIC_STATUS_BADGE[item.public_status] || PUBLIC_STATUS_BADGE.REPORTED;
+              return (
+                <div key={item.id} className="bg-white rounded-[3px] border border-[#D4D2C7] overflow-hidden flex flex-col justify-between">
+                  <div>
+                    <div className="px-4 py-2.5 bg-[#F4F4EF] border-b border-[#D4D2C7] flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-extrabold text-[#005A32]">
+                        {item.case_number || item.id}
                       </span>
-                      <span className="flex items-center gap-1 font-mono text-slate-400">
-                        <Clock className="w-3 h-3" /> {formatTimeAgo(item.verified_at)}
-                      </span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-[2px] border ${st.cls}`}>{st.label}</span>
+                    </div>
+
+                    {(item.before_photo_url || item.after_photo_url || item.resident_photo_url) && (
+                      <div className="grid grid-cols-2 gap-1 p-2 bg-[#F4F4EF]">
+                        <img
+                          src={item.before_photo_url || item.resident_photo_url}
+                          alt="Before / Reported"
+                          className="w-full aspect-[16/10] object-cover rounded-[2px] bg-slate-200"
+                        />
+                        {item.after_photo_url ? (
+                          <img src={item.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded-[2px]" />
+                        ) : (
+                          <div className="w-full aspect-[16/10] rounded-[2px] bg-white border border-dashed border-[#B8B6AA] flex items-center justify-center text-[10px] font-bold text-[#636965] text-center p-2">
+                            Awaiting Verified Fix Photo
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="p-4 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] border ${CATEGORY_META[item.category]?.bgClass}`}>
+                          {CATEGORY_META[item.category]?.label}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#4B524D]">Ward {item.ward_number}</span>
+                      </div>
+                      <h3 className="font-extrabold text-[#1A1D1A] text-sm">{item.title}</h3>
+                      <p className="text-[11px] text-[#4B524D]">{item.street_address}, {item.suburb}</p>
+                      <div className="pt-2 flex items-center justify-between text-[11px] text-[#4B524D] border-t border-[#E5E5DF]">
+                        <span className="flex items-center gap-1 font-semibold text-[#005A32]">
+                          <Users className="w-3.5 h-3.5" /> {item.resident_reports_count} affected
+                        </span>
+                        <span className="flex items-center gap-1 font-mono text-[#636965]">
+                          <Clock className="w-3 h-3" /> {formatTimeAgo(item.verified_at || item.created_at)}
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  <div className="px-4 py-2.5 bg-[#F4F4EF] border-t border-[#D4D2C7] flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleTrackCase(item.case_number || item.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#005A32] hover:bg-[#003D22] text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      Track Live
+                    </button>
+                    <a
+                      href={buildPublicShareLink(item)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#25D366] text-[#1A1D1A] text-[11px] font-extrabold"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Share
+                    </a>
+                  </div>
                 </div>
-                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-slate-500">
-                    GPS Lock: {item.after_distance_m ?? 0}m ≤ 20m ✓
-                  </span>
-                  <a
-                    href={buildPublicShareLink(item)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 text-[11px] font-extrabold"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    Share on WhatsApp
-                  </a>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

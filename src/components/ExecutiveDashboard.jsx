@@ -36,6 +36,7 @@ import NewDispatchModal from './NewDispatchModal.jsx';
 import CertificateModal from './CertificateModal.jsx';
 import WhatsAppCardModal from './WhatsAppCardModal.jsx';
 import IntegrationsConsole from './IntegrationsConsole.jsx';
+import MayCoBriefModal from './MayCoBriefModal.jsx';
 
 export default function ExecutiveDashboard({
   summary,
@@ -54,6 +55,8 @@ export default function ExecutiveDashboard({
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [activeCertificate, setActiveCertificate] = useState(null);
   const [activeWhatsAppItem, setActiveWhatsAppItem] = useState(null);
+  const [mayCoBriefOpen, setMayCoBriefOpen] = useState(false);
+  const [verifyingCsdId, setVerifyingCsdId] = useState(null);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -117,13 +120,21 @@ export default function ExecutiveDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMayCoBriefOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#FFF9E6] hover:bg-[#FFF0C2] text-[#5C4300] border border-[#C59B27] text-xs font-bold transition cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print MayCo Brief
+          </button>
           <a
             href="/api/certificates/export-batch"
             download
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F4F4EF] hover:bg-[#E8F2EC] text-[#005A32] border border-[#005A32] text-xs font-bold transition"
           >
             <Award className="w-3.5 h-3.5" />
-            mSCOA Payout Batch CSV
+            mSCOA Payout CSV
           </a>
           <button
             type="button"
@@ -892,10 +903,28 @@ export default function ExecutiveDashboard({
                   </div>
                   <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${crew.trust_score >= 85 ? 'bg-emerald-600' : 'bg-red-600'}`}
+                      className={`h-full rounded-full ${crew.trust_score >= 85 ? 'bg-[#005A32]' : 'bg-[#A61C1C]'}`}
                       style={{ width: `${crew.trust_score}%` }}
                     />
                   </div>
+                  {crew.entity_type === 'EXTERNAL_CONTRACTOR' && (
+                    <button
+                      type="button"
+                      disabled={verifyingCsdId === crew.id}
+                      onClick={async () => {
+                        setVerifyingCsdId(crew.id);
+                        try {
+                          await api.verifyCsdSupplier(crew.csd_number);
+                          await onRefresh();
+                        } finally {
+                          setVerifyingCsdId(null);
+                        }
+                      }}
+                      className="mt-3 w-full py-1.5 rounded-[2px] bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] text-[#005A32] text-[11px] font-bold cursor-pointer"
+                    >
+                      {verifyingCsdId === crew.id ? 'Checking National Treasury CSD...' : 'Re-Verify CSD & SARS Tax Pin'}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -976,6 +1005,14 @@ export default function ExecutiveDashboard({
         item={activeWhatsAppItem}
         onClose={() => setActiveWhatsAppItem(null)}
         onSent={() => onRefresh()}
+      />
+
+      <MayCoBriefModal
+        open={mayCoBriefOpen}
+        onClose={() => setMayCoBriefOpen(false)}
+        summary={summary}
+        crews={crews}
+        certificates={certificates}
       />
     </div>
   );
