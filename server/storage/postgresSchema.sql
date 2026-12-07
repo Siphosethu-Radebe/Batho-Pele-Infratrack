@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS work_orders (
   resident_confirmations INTEGER NOT NULL DEFAULT 0,
   resident_disputes INTEGER NOT NULL DEFAULT 0,
   resident_qa_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
+  resident_photo_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   dispatched_at TIMESTAMPTZ,
   completed_at TIMESTAMPTZ,
@@ -127,6 +128,7 @@ CREATE TABLE IF NOT EXISTS resident_feedback (
   resident_phone TEXT,
   feedback_type TEXT NOT NULL,
   comment TEXT,
+  photo_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

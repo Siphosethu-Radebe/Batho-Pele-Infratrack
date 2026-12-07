@@ -313,6 +313,25 @@ export default function VerificationModal({
                 </div>
               )}
 
+              {wo.resident_photo_url && (
+                <div className="bg-white rounded-[3px] border border-[#D4D2C7] p-3.5 flex flex-col sm:flex-row items-start gap-3.5">
+                  <img
+                    src={wo.resident_photo_url}
+                    alt="Citizen reported fault"
+                    className="w-full sm:w-44 aspect-[16/10] object-cover rounded-[2px] border border-[#D4D2C7] shrink-0"
+                  />
+                  <div className="text-xs space-y-1">
+                    <span className="inline-block text-[10px] font-bold uppercase px-2 py-0.5 bg-[#E8F2EC] text-[#005A32] border border-[#B7D6C4] rounded-[2px]">
+                      Citizen Reported Photo (Optional Intake)
+                    </span>
+                    <p className="font-bold text-[#1A1D1A]">Submitted by Resident for Dispatch Visual Context</p>
+                    <p className="text-[#4B524D]">
+                      Stored separately from contractor proof — contractors must still capture their own 20m GPS-locked live Before & After photos on site.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {renderPhotoCard(
                   'BEFORE', wo.before_photo_url, wo.before_lat, wo.before_lng,

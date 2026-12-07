@@ -156,15 +156,13 @@ export default function App() {
       {/* 2. Authentic White South African Departmental Masthead (CoGTA / National Treasury / gov.za style) */}
       <header className="bg-white border-b-2 border-[#C59B27]">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Official Batho Pele InfraTrack Logo + Republic Department Lockup */}
-          <div className="flex items-center gap-3.5">
-            <div className="bg-[#005A32] border-2 border-[#C59B27] rounded-[3px] overflow-hidden shadow-xs shrink-0 h-14 w-28 flex items-center justify-center">
-              <img
-                src="/logo.jpg"
-                alt="Batho Pele InfraTrack — Contractor & Field Verification"
-                className="w-full h-full object-cover scale-110"
-              />
-            </div>
+          {/* Official Batho Pele InfraTrack Civic Crest + Republic Department Lockup */}
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="Batho Pele InfraTrack Official Civic Crest"
+              className="w-15 h-15 object-contain shrink-0 mix-blend-multiply"
+            />
             <div className="border-l-2 border-[#C59B27] pl-3.5">
               <div className="text-[10px] font-bold tracking-[0.18em] uppercase text-[#005A32]">
                 Republic of South Africa • Cooperative Governance & Traditional Affairs

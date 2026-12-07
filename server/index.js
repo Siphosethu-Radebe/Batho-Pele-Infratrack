@@ -492,6 +492,7 @@ app.get('/api/public/feed', (req, res) => {
     resident_confirmations: o.resident_confirmations || 0,
     resident_disputes: o.resident_disputes || 0,
     resident_qa_status: o.resident_qa_status || 'UNVERIFIED',
+    resident_photo_url: o.resident_photo_url || null,
     created_at: o.created_at,
     completed_at: o.completed_at,
     verified_at: o.verified_at,
@@ -524,7 +525,7 @@ app.get('/api/public/feed', (req, res) => {
   res.json({ wards, items: orders, recent_feedback: recentFeedback, stats });
 });
 
-// Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge
+// Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge + Optional Citizen Photo
 app.post('/api/public/report', (req, res) => {
   const {
     category,
@@ -535,6 +536,7 @@ app.post('/api/public/report', (req, res) => {
     resident_phone = '',
     lat,
     lng,
+    photo_data_url = null,
   } = req.body || {};
 
   if (!category || !DEPARTMENT_BY_CATEGORY[category]) {
@@ -571,17 +573,27 @@ app.post('/api/public/report', (req, res) => {
     const newCount = (matchedOrder.resident_reports_count || 1) + 1;
     const escalatedPriority = newCount >= 5 ? 'CRITICAL' : matchedOrder.priority;
 
-    db.prepare('UPDATE work_orders SET resident_reports_count = ?, priority = ? WHERE id = ?')
-      .run(newCount, escalatedPriority, matchedOrder.id);
+    let savedPhotoUrl = null;
+    if (photo_data_url) {
+      try {
+        savedPhotoUrl = saveUploadedBase64Photo(matchedOrder.id, 'RESIDENT', photo_data_url).url;
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+    }
+
+    db.prepare('UPDATE work_orders SET resident_reports_count = ?, priority = ?, resident_photo_url = COALESCE(resident_photo_url, ?) WHERE id = ?')
+      .run(newCount, escalatedPriority, savedPhotoUrl, matchedOrder.id);
 
     db.prepare(`
-      INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
-      VALUES (?, ?, ?, 'REPORT', ?, ?)
+      INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, photo_url, created_at)
+      VALUES (?, ?, ?, 'REPORT', ?, ?, ?)
     `).run(
       matchedOrder.id,
       resident_name.trim(),
       resident_phone.trim(),
       description.trim() || `Merged duplicate report (${matchedDist}m from existing pin).`,
+      savedPhotoUrl,
       now
     );
 
@@ -591,7 +603,7 @@ app.post('/api/public/report', (req, res) => {
       actorRole: 'Resident Portal (50m Auto-Merge)',
       action: 'RESIDENT_DUPLICATE_MERGED',
       severity: 'INFO',
-      details: `Merged resident report (${matchedDist}m away) into ${matchedOrder.id}. Total affected residents: ${newCount}. Priority: ${escalatedPriority}.`,
+      details: `Merged resident report (${matchedDist}m away${savedPhotoUrl ? ', with citizen photo' : ''}) into ${matchedOrder.id}. Total affected residents: ${newCount}.`,
     });
 
     const updated = getAllEnrichedWorkOrders().find((o) => o.id === matchedOrder.id);
@@ -599,13 +611,23 @@ app.post('/api/public/report', (req, res) => {
       merged: true,
       distance_m: matchedDist,
       work_order: updated,
-      message: `Duplicate prevented! Your report was ${matchedDist}m from existing ticket ${matchedOrder.id} and merged automatically (${newCount} residents now tracked for WhatsApp completion updates).`,
+      message: `Duplicate prevented! Your report was ${matchedDist}m from existing ticket ${matchedOrder.id} and merged automatically (${newCount} residents now tracked for WhatsApp updates).`,
     });
   }
 
   // No nearby duplicate -> create new prioritized Work Order
   const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
   const id = `WO-2026-${seq}`;
+
+  let savedPhotoUrl = null;
+  if (photo_data_url) {
+    try {
+      savedPhotoUrl = saveUploadedBase64Photo(id, 'RESIDENT', photo_data_url).url;
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  }
+
   const defaultTitle =
     category === 'POTHOLE'
       ? `Resident Reported Pothole — ${street_address.trim()}`
@@ -625,9 +647,9 @@ app.post('/api/public/report', (req, res) => {
       id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
       lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
       estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
-      resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status,
+      resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status, resident_photo_url,
       created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?, ?)
   `).run(
     id,
     clientEntity,
@@ -642,13 +664,14 @@ app.post('/api/public/report', (req, res) => {
     reportLat,
     reportLng,
     `${resident_name.trim()} (Resident Portal)`,
+    savedPhotoUrl,
     now
   );
 
   db.prepare(`
-    INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
-    VALUES (?, ?, ?, 'REPORT', ?, ?)
-  `).run(id, resident_name.trim(), resident_phone.trim(), description.trim() || 'Initial resident report logged.', now);
+    INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, photo_url, created_at)
+    VALUES (?, ?, ?, 'REPORT', ?, ?, ?)
+  `).run(id, resident_name.trim(), resident_phone.trim(), description.trim() || 'Initial resident report logged.', savedPhotoUrl, now);
 
   logAudit({
     workOrderId: id,
@@ -656,14 +679,14 @@ app.post('/api/public/report', (req, res) => {
     actorRole: 'Resident Portal',
     action: 'RESIDENT_FAULT_LOGGED',
     severity: 'INFO',
-    details: `New ${category} ticket ${id} logged by resident at ${street_address} (Ward ${ward_number}).`,
+    details: `New ${category} ticket ${id} logged by resident at ${street_address} (Ward ${ward_number})${savedPhotoUrl ? ' with optional citizen photo attached' : ' (no photo attached)'}.`,
   });
 
   const created = getAllEnrichedWorkOrders().find((o) => o.id === id);
   res.status(201).json({
     merged: false,
     work_order: created,
-    message: `Ticket ${id} created for Ward ${ward_number}! You will receive a verified Before & After WhatsApp update when fixed.`,
+    message: `Ticket ${id} created for Ward ${ward_number}!${savedPhotoUrl ? ' Your photo has been attached for the dispatch team.' : ''} You will receive a verified Before & After WhatsApp update when fixed.`,
   });
 });
 

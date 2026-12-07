@@ -97,6 +97,7 @@ export function initSchema() {
       resident_confirmations INTEGER NOT NULL DEFAULT 0,
       resident_disputes INTEGER NOT NULL DEFAULT 0,
       resident_qa_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
+      resident_photo_url TEXT,
       created_at TEXT NOT NULL,
       dispatched_at TEXT,
       completed_at TEXT,
@@ -150,6 +151,7 @@ export function initSchema() {
       resident_phone TEXT,
       feedback_type TEXT NOT NULL,
       comment TEXT,
+      photo_url TEXT,
       created_at TEXT NOT NULL,
       FOREIGN KEY (work_order_id) REFERENCES work_orders(id)
     );
@@ -200,10 +202,10 @@ export function logAudit({
   stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt);
 }
 
-// Auto-migrate if older schema lacks mSCOA / retention / CSD tax columns
+// Auto-migrate if older schema lacks resident_photo_url column
 try {
   const cols = db.prepare('PRAGMA table_info(work_orders)').all().map((c) => c.name);
-  if (cols.length > 0 && !cols.includes('mscoa_vote_code')) {
+  if (cols.length > 0 && !cols.includes('resident_photo_url')) {
     resetSchema();
   } else {
     initSchema();

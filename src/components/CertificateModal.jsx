@@ -43,14 +43,12 @@ export default function CertificateModal({ certificate, onClose }) {
 
           {/* Official Header */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-[#005A32] pb-4">
-            <div className="flex items-start gap-3.5">
-              <div className="bg-[#005A32] border-2 border-[#C59B27] rounded-[3px] overflow-hidden shrink-0 h-14 w-24 flex items-center justify-center">
-                <img
-                  src="/logo.jpg"
-                  alt="Batho Pele InfraTrack"
-                  className="w-full h-full object-cover scale-110"
-                />
-              </div>
+            <div className="flex items-start gap-3">
+              <img
+                src="/logo.jpg"
+                alt="Batho Pele InfraTrack Crest"
+                className="w-16 h-16 object-contain shrink-0 mix-blend-multiply"
+              />
               <div>
                 <div className="flex items-center gap-2 text-[#005A32] font-extrabold text-xs uppercase tracking-widest">
                   <ShieldCheck className="w-4 h-4" />

@@ -14,6 +14,8 @@ import {
   GitMerge,
   Clock,
   Navigation,
+  Camera,
+  X,
 } from 'lucide-react';
 import { api, CATEGORY_META, formatDateTime, formatTimeAgo } from '../api.js';
 
@@ -44,6 +46,7 @@ export default function ResidentPortal({ onGlobalRefresh }) {
     lat: '',
     lng: '',
   });
+  const [residentPhoto, setResidentPhoto] = useState(null);
   const [reportResult, setReportResult] = useState(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
 
@@ -105,6 +108,14 @@ export default function ResidentPortal({ onGlobalRefresh }) {
     );
   };
 
+  const handleResidentPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setResidentPhoto(String(reader.result));
+    reader.readAsDataURL(file);
+  };
+
   const handleReportSubmit = async (e) => {
     e.preventDefault();
     setReportSubmitting(true);
@@ -115,8 +126,10 @@ export default function ResidentPortal({ onGlobalRefresh }) {
         ward_number: Number(reportForm.ward_number),
         lat: reportForm.lat !== '' ? Number(reportForm.lat) : undefined,
         lng: reportForm.lng !== '' ? Number(reportForm.lng) : undefined,
+        photo_data_url: residentPhoto || undefined,
       });
       setReportResult(res);
+      setResidentPhoto(null);
       await loadFeed();
       onGlobalRefresh?.();
     } catch (err) {
@@ -526,6 +539,44 @@ export default function ResidentPortal({ onGlobalRefresh }) {
                 placeholder="Deep pothole damaging taxis, clean water flooding clinic entrance, etc."
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
+            </div>
+
+            {/* Optional Citizen Photo Upload / Camera Capture */}
+            <div className="bg-[#F4F4EF] border border-[#D4D2C7] rounded-[3px] p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#1A1D1A] flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-[#005A32]" />
+                  Take or Attach Photo of Fault
+                </span>
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-white border border-[#D4D2C7] text-[#4B524D] rounded-[2px]">
+                  Optional
+                </span>
+              </div>
+
+              {residentPhoto ? (
+                <div className="relative rounded-[3px] overflow-hidden border border-[#005A32] bg-slate-900 max-h-48">
+                  <img src={residentPhoto} alt="Resident fault preview" className="w-full h-44 object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setResidentPhoto(null)}
+                    className="absolute top-2 right-2 bg-[#1A1D1A]/85 hover:bg-[#A61C1C] text-white text-[10px] font-bold px-2 py-1 rounded-[2px] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" /> Remove Photo
+                  </button>
+                </div>
+              ) : (
+                <label className="flex items-center justify-center gap-2 border-2 border-dashed border-[#B8B6AA] hover:border-[#005A32] bg-white rounded-[3px] py-3 px-4 cursor-pointer transition text-xs font-semibold text-[#3D423E]">
+                  <Camera className="w-4 h-4 text-[#005A32]" />
+                  <span>Tap to Take a Photo or Choose Image (Skip if on low data)</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleResidentPhotoChange}
+                    className="hidden"
+                  />
+                </label>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
