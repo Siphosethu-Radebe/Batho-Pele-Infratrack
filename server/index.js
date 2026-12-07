@@ -13,6 +13,21 @@ import {
   getMinRepairMinutes,
 } from './verification.js';
 import { saveUploadedBase64Photo, generateEvidenceSvg } from './photoGen.js';
+import {
+  attachAuthUser,
+  authenticateUser,
+  requirePermission,
+  getSsoStatus,
+} from './auth.js';
+import {
+  getWhatsAppIntegrationStatus,
+  dispatchWhatsAppCloudMessage,
+  parseInboundResidentWhatsApp,
+} from './integrations/whatsappCloud.js';
+import {
+  getCsdIntegrationStatus,
+  verifyCsdSupplier,
+} from './integrations/csdClient.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,6 +40,7 @@ const PORT = process.env.PORT || 4000;
 
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
+app.use(attachAuthUser);
 app.use('/uploads', express.static(UPLOADS_DIR));
 
 const DEPARTMENT_BY_CATEGORY = {
@@ -110,7 +126,188 @@ app.get('/api/health', (_req, res) => {
     status: 'ok',
     service: 'Batho Pele InfraTrack — Contractor Proof-of-Work & SLA Engine',
     geofence_limit_m: GEOFENCE_RADIUS_METERS,
+    region: process.env.CLOUD_REGION || 'af-south-1 (Cape Town / Local)',
     timestamp: new Date().toISOString(),
+  });
+});
+
+// =========================================================================
+// AUTHENTICATION, RBAC & ENTERPRISE GOVERNMENT INTEGRATIONS
+// =========================================================================
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const result = authenticateUser(email, password);
+  if (!result) {
+    return res.status(401).json({ error: 'Invalid municipal credentials.' });
+  }
+  logAudit({
+    actor: result.user.name,
+    actorRole: result.user.title,
+    action: 'OFFICIAL_SIGNED_IN',
+    severity: 'INFO',
+    details: `Signed in via HS256 JWT RBAC (${result.user.email} — ${result.user.badge}).`,
+  });
+  res.json(result);
+});
+
+app.get('/api/auth/me', (req, res) => {
+  res.json({ user: req.user });
+});
+
+app.get('/api/integrations/status', (_req, res) => {
+  res.json({
+    sso: getSsoStatus(),
+    whatsapp: getWhatsAppIntegrationStatus(),
+    csd: getCsdIntegrationStatus(),
+    cloud_residency: {
+      region: process.env.CLOUD_REGION || 'af-south-1 (AWS Cape Town) / Azure South Africa North',
+      database_engine: process.env.DATABASE_URL ? 'PostgreSQL (Production)' : 'SQLite WAL (Zero-Config Local) + Postgres DDL Ready',
+      object_storage: process.env.S3_BUCKET ? `Encrypted S3 (${process.env.S3_BUCKET})` : 'Local SHA-256 Sealed Storage (S3 Cape Town Ready)',
+      popia_compliant: true,
+      mscoa_ready: true,
+    },
+  });
+});
+
+app.post('/api/integrations/csd/verify', async (req, res) => {
+  const { csd_number } = req.body || {};
+  try {
+    const result = await verifyCsdSupplier(csd_number);
+    if (result.found && result.taxComplianceStatus) {
+      db.prepare('UPDATE crews SET csd_tax_status = ? WHERE UPPER(csd_number) = ?')
+        .run(result.taxComplianceStatus, result.csdNumber);
+      logAudit({
+        actor: req.user?.name || 'SCM Compliance Bot',
+        actorRole: req.user?.title || 'CSD Verification Service',
+        action: 'CSD_TAX_PIN_VERIFIED',
+        severity: result.taxComplianceStatus === 'COMPLIANT' ? 'SUCCESS' : 'CRITICAL',
+        details: `Verified ${result.csdNumber} (${result.legalName}): Tax=${result.taxComplianceStatus}, B-BBEE=${result.bbbeeLevel}, Restricted=${result.restrictedSupplier ? 'YES' : 'NO'}.`,
+      });
+    }
+    res.json({ csd: result });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Meta WhatsApp Business Cloud API Webhook Challenge (GET)
+app.get('/api/webhooks/whatsapp', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+  const expected = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || 'batho-pele-verify-token';
+
+  if (mode === 'subscribe' && token === expected) {
+    return res.status(200).send(challenge);
+  }
+  return res.status(403).json({ error: 'Webhook verification token mismatch.' });
+});
+
+// Meta WhatsApp Business Cloud API Inbound Message Handler (POST)
+app.post('/api/webhooks/whatsapp', (req, res) => {
+  // Supports both real Meta Graph API webhook payloads AND direct sandbox test payloads
+  const metaMsg = req.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+  const metaContact = req.body?.entry?.[0]?.changes?.[0]?.value?.contacts?.[0];
+
+  const fromPhone = metaMsg?.from || req.body?.from || '+27820001111';
+  const senderName = metaContact?.profile?.name || req.body?.name || 'WhatsApp Resident';
+  const messageText = metaMsg?.text?.body || req.body?.text || '';
+
+  if (!messageText.trim()) {
+    return res.status(400).json({ error: 'Empty WhatsApp message payload.' });
+  }
+
+  const parsed = parseInboundResidentWhatsApp(messageText);
+  const now = new Date().toISOString();
+
+  if (parsed.intent === 'CROWD_QA_CONFIRM' || parsed.intent === 'CROWD_QA_DISPUTE') {
+    const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(parsed.workOrderId);
+    if (!wo) {
+      return res.json({ handled: false, reply: `Reference ${parsed.workOrderId} not found.` });
+    }
+    const isConfirm = parsed.intent === 'CROWD_QA_CONFIRM';
+    if (isConfirm) {
+      db.prepare("UPDATE work_orders SET resident_confirmations = resident_confirmations + 1, resident_qa_status = CASE WHEN resident_disputes > 0 THEN 'DISPUTED' ELSE 'CONFIRMED' END WHERE id = ?").run(wo.id);
+    } else {
+      let flags = [];
+      try { flags = JSON.parse(wo.fraud_flags || '[]'); } catch { flags = []; }
+      if (!flags.some((f) => f.code === 'RESIDENT_QUALITY_DISPUTE')) {
+        flags.push({
+          code: 'RESIDENT_QUALITY_DISPUTE',
+          severity: 'HIGH',
+          title: 'WhatsApp Resident Disputed Repair Quality',
+          detail: `${senderName} via WhatsApp: "${parsed.comment}" — Payout frozen pending PMU inspection.`,
+        });
+      }
+      db.prepare("UPDATE work_orders SET resident_disputes = resident_disputes + 1, resident_qa_status = 'DISPUTED', fraud_flags = ?, invoice_status = CASE WHEN invoice_status = 'UNBILLED' THEN 'UNBILLED' ELSE 'BLOCKED_AUDIT' END WHERE id = ?")
+        .run(JSON.stringify(flags), wo.id);
+    }
+
+    db.prepare('INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(wo.id, `${senderName} (WhatsApp)`, fromPhone, isConfirm ? 'CONFIRM_FIXED' : 'DISPUTE_QUALITY', parsed.comment, now);
+
+    logAudit({
+      workOrderId: wo.id,
+      actor: `${senderName} (WhatsApp Bot)`,
+      actorRole: 'Inbound WhatsApp Webhook',
+      action: isConfirm ? 'WHATSAPP_QA_CONFIRMED' : 'WHATSAPP_QA_DISPUTE_HOLD',
+      severity: isConfirm ? 'SUCCESS' : 'CRITICAL',
+      details: `Inbound WhatsApp from ${maskPhonePopia(fromPhone)}: "${parsed.comment}"`,
+    });
+
+    return res.json({
+      handled: true,
+      intent: parsed.intent,
+      work_order_id: wo.id,
+      reply: isConfirm
+        ? `Thank you ${senderName}! Confirmation recorded for ${wo.id}.`
+        : `Alert logged for ${wo.id}! Contractor payment has been placed on HOLD for re-inspection.`,
+    });
+  }
+
+  // Inbound fault report via WhatsApp
+  const ward = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(parsed.wardNumber)
+    || db.prepare('SELECT * FROM wards LIMIT 1').get();
+  const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
+  const id = `WO-2026-${seq}`;
+
+  db.prepare(`
+    INSERT INTO work_orders (
+      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
+      lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
+      estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
+      resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status, created_at
+    ) VALUES (?, 'Emfuleni Local Municipality', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
+  `).run(
+    id,
+    MSCOA_BY_CATEGORY[parsed.category] || '0140-2210-RDS',
+    parsed.category,
+    DEPARTMENT_BY_CATEGORY[parsed.category],
+    `WhatsApp Report: ${parsed.category} — ${parsed.streetAddress}`,
+    parsed.description,
+    ward.ward_number,
+    ward.name,
+    parsed.streetAddress,
+    ward.lat + 0.001,
+    ward.lng - 0.001,
+    `${senderName} (WhatsApp Bot)`,
+    now
+  );
+
+  logAudit({
+    workOrderId: id,
+    actor: `${senderName} (WhatsApp Bot)`,
+    actorRole: 'Inbound WhatsApp Webhook',
+    action: 'WHATSAPP_FAULT_LOGGED',
+    severity: 'INFO',
+    details: `Created ${id} (${parsed.category}, Ward ${ward.ward_number}) from inbound WhatsApp message: "${messageText}"`,
+  });
+
+  res.status(201).json({
+    handled: true,
+    intent: 'REPORT_FAULT',
+    work_order_id: id,
+    reply: `Ref ${id} logged for Ward ${ward.ward_number}! You will receive verified Before & After proof photos here when fixed.`,
   });
 });
 
@@ -561,7 +758,7 @@ app.post('/api/public/work-orders/:id/verify-resident', (req, res) => {
   res.json({ work_order: updated });
 });
 
-app.post('/api/work-orders', (req, res) => {
+app.post('/api/work-orders', requirePermission('canDispatch'), (req, res) => {
   const {
     client_entity = 'Emfuleni Local Municipality',
     category,
@@ -645,7 +842,7 @@ app.post('/api/work-orders', (req, res) => {
   res.status(201).json({ work_order: created });
 });
 
-app.patch('/api/work-orders/:id/dispatch', (req, res) => {
+app.patch('/api/work-orders/:id/dispatch', requirePermission('canDispatch'), (req, res) => {
   const { crew_id } = req.body || {};
   const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
   if (!wo) return res.status(404).json({ error: 'Work order not found' });
@@ -841,7 +1038,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
 });
 
 // Municipal Manager / PMU Verification -> Automatically Issues MFMA Completion Certificate + Auto-Dispatches Councillor WhatsApp Card
-app.post('/api/work-orders/:id/verify', (req, res) => {
+app.post('/api/work-orders/:id/verify', requirePermission('canApprovePayment'), (req, res) => {
   const { decision, notes = '', verifier_name = 'M. Nkomo (Director: Infrastructure & PMU)' } = req.body || {};
   const wo = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
   if (!wo) return res.status(404).json({ error: 'Work order not found' });
@@ -1055,7 +1252,7 @@ app.get('/api/whatsapp/notifications', (_req, res) => {
   res.json({ notifications: rows });
 });
 
-app.post('/api/work-orders/:id/whatsapp-send', (req, res) => {
+app.post('/api/work-orders/:id/whatsapp-send', async (req, res) => {
   const { recipient_name, recipient_phone, recipient_role = 'Ward Councillor' } = req.body || {};
   const wo = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
   if (!wo) return res.status(404).json({ error: 'Work order not found' });
@@ -1066,27 +1263,32 @@ app.post('/api/work-orders/:id/whatsapp-send', (req, res) => {
   const body = buildCouncillorWhatsAppMessage(wo, ward, wo.certificate_number);
   const now = new Date().toISOString();
 
+  let dispatchRes;
+  try {
+    dispatchRes = await dispatchWhatsAppCloudMessage({ toPhone: phone, bodyText: body });
+  } catch (err) {
+    return res.status(502).json({ error: err.message });
+  }
+
   const info = db.prepare(`
     INSERT INTO whatsapp_notifications (
       work_order_id, recipient_name, recipient_role, recipient_phone, ward_number,
       message_body, certificate_number, delivery_status, sent_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'DELIVERED_WHATSAPP', ?)
-  `).run(wo.id, name, recipient_role, phone, wo.ward_number, body, wo.certificate_number || null, now);
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(wo.id, name, recipient_role, phone, wo.ward_number, body, wo.certificate_number || null, dispatchRes.deliveryStatus, now);
 
   logAudit({
     workOrderId: wo.id,
     crewId: wo.assigned_crew_id,
-    actor: 'WhatsApp Proof Bridge',
-    actorRole: 'Councillor Comms Bot',
+    actor: req.user?.name || 'WhatsApp Proof Bridge',
+    actorRole: dispatchRes.mode,
     action: 'WHATSAPP_PROOF_DISPATCHED',
     severity: 'SUCCESS',
-    details: `Dispatched verified Before & After WhatsApp Proof Card for ${wo.id} to ${name} (${phone}).`,
+    details: `Dispatched verified Before & After WhatsApp Proof Card for ${wo.id} to ${name} (${maskPhonePopia(phone)}) [${dispatchRes.externalMessageId}].`,
   });
 
-  const cleanDigits = String(phone).replace(/[^0-9]/g, '');
-  const waUrl = `https://wa.me/${cleanDigits}?text=${encodeURIComponent(body)}`;
   const record = db.prepare('SELECT * FROM whatsapp_notifications WHERE id = ?').get(info.lastInsertRowid);
-  res.json({ notification: record, wa_url: waUrl });
+  res.json({ notification: record, wa_url: dispatchRes.waUrl, cloud_dispatch: dispatchRes });
 });
 
 app.get('/api/crews', (_req, res) => {

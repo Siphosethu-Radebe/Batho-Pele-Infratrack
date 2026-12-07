@@ -1,0 +1,45 @@
+# POPIA-Compliant South African Municipal Deployment Stack
+# Runs App + PostgreSQL 16 (ready for AWS Cape Town af-south-1 / Azure SA North / SITA Cloud)
+
+services:
+  infratrack-app:
+    build: .
+    container_name: batho-pele-infratrack
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - TZ=Africa/Johannesburg
+      - CLOUD_REGION=af-south-1 (Cape Town)
+    volumes:
+      - infratrack_data:/app/server/data
+      - infratrack_uploads:/app/server/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: batho-pele-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: batho_pele_infratrack
+      POSTGRES_USER: mfma_admin
+      POSTGRES_PASSWORD: change_me_strong_password
+      TZ: Africa/Johannesburg
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./server/storage/postgresSchema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mfma_admin -d batho_pele_infratrack"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  infratrack_data:
+  infratrack_uploads:
+  pg_data:

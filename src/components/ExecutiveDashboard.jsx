@@ -18,6 +18,7 @@ import {
   MessageCircle,
   Printer,
   Lock,
+  Cloud,
 } from 'lucide-react';
 import {
   api,
@@ -34,6 +35,7 @@ import VerificationModal from './VerificationModal.jsx';
 import NewDispatchModal from './NewDispatchModal.jsx';
 import CertificateModal from './CertificateModal.jsx';
 import WhatsAppCardModal from './WhatsAppCardModal.jsx';
+import IntegrationsConsole from './IntegrationsConsole.jsx';
 
 export default function ExecutiveDashboard({
   summary,
@@ -241,6 +243,7 @@ export default function ExecutiveDashboard({
           { id: 'WARDS', label: 'Ward SLA & Budget', icon: BarChart3 },
           { id: 'FLEET', label: 'CSD & Tax Compliance', icon: Users },
           { id: 'AUDIT', label: 'AGSA Audit Trail', icon: FileText },
+          { id: 'INTEGRATIONS', label: 'Integrations & Cloud', icon: Cloud },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -940,6 +943,9 @@ export default function ExecutiveDashboard({
           </div>
         </div>
       )}
+
+      {/* TAB 7: ENTERPRISE INTEGRATIONS & SA CLOUD READINESS */}
+      {subTab === 'INTEGRATIONS' && <IntegrationsConsole onRefresh={onRefresh} />}
 
       {/* Modals */}
       <VerificationModal

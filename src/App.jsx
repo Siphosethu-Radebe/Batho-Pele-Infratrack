@@ -9,7 +9,7 @@ import {
   UserCheck,
   ShieldCheck,
 } from 'lucide-react';
-import { api } from './api.js';
+import { api, setAuthSession } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
 import FieldCrewMobile from './components/FieldCrewMobile.jsx';
 import ResidentPortal from './components/ResidentPortal.jsx';
@@ -17,6 +17,7 @@ import ResidentPortal from './components/ResidentPortal.jsx';
 export const OFFICIAL_ROLES = [
   {
     id: 'CFO_GATEKEEPER',
+    email: 'cfo@sedibeng.gov.za',
     name: 'M. Nkomo',
     title: 'CFO / MFMA Payment Gatekeeper',
     canApprovePayment: true,
@@ -25,6 +26,7 @@ export const OFFICIAL_ROLES = [
   },
   {
     id: 'PMU_ENGINEER',
+    email: 'pmu@sedibeng.gov.za',
     name: 'Eng. T. Dlamini',
     title: 'PMU Technical Verification Engineer',
     canApprovePayment: true,
@@ -33,6 +35,7 @@ export const OFFICIAL_ROLES = [
   },
   {
     id: 'DISPATCH_OFFICER',
+    email: 'dispatch@sedibeng.gov.za',
     name: 'L. Maseko',
     title: 'District Dispatch Officer',
     canApprovePayment: false,
@@ -41,6 +44,7 @@ export const OFFICIAL_ROLES = [
   },
   {
     id: 'EXEC_MAYOR',
+    email: 'mayor@sedibeng.gov.za',
     name: 'Cllr. S. Mahlangu',
     title: 'Executive Mayor (Oversight)',
     canApprovePayment: false,
@@ -84,6 +88,24 @@ export default function App() {
   const [error, setError] = useState('');
 
   const activeRole = OFFICIAL_ROLES.find((r) => r.id === activeRoleId) || OFFICIAL_ROLES[0];
+
+  const handleRoleSwitch = async (nextRoleId) => {
+    setActiveRoleId(nextRoleId);
+    const chosen = OFFICIAL_ROLES.find((r) => r.id === nextRoleId);
+    if (!chosen) return;
+    setAuthSession({ role: nextRoleId });
+    try {
+      const res = await api.login(chosen.email, 'Password123!');
+      if (res?.token) setAuthSession({ token: res.token, role: nextRoleId });
+    } catch {
+      // Fallback to demo session header if offline
+    }
+  };
+
+  useEffect(() => {
+    // Issue a real signed HS256 JWT on initial load for the default CFO signatory
+    handleRoleSwitch('CFO_GATEKEEPER');
+  }, []);
 
   const loadAll = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
@@ -179,7 +201,7 @@ export default function App() {
             </div>
             <select
               value={activeRoleId}
-              onChange={(e) => setActiveRoleId(e.target.value)}
+              onChange={(e) => handleRoleSwitch(e.target.value)}
               className="bg-white border border-[#B8B6AA] rounded-[2px] px-2.5 py-1 text-xs font-bold text-[#1A1D1A] focus:outline-none focus:border-[#005A32]"
             >
               {OFFICIAL_ROLES.map((r) => (

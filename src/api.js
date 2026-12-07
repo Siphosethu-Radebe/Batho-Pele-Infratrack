@@ -1,8 +1,27 @@
 export const API_BASE = '/api';
 
+let authToken = localStorage.getItem('batho_pele_jwt') || '';
+let demoRoleHeader = localStorage.getItem('batho_pele_role') || 'CFO_GATEKEEPER';
+
+export function setAuthSession({ token, role }) {
+  if (token !== undefined) {
+    authToken = token || '';
+    if (authToken) localStorage.setItem('batho_pele_jwt', authToken);
+    else localStorage.removeItem('batho_pele_jwt');
+  }
+  if (role) {
+    demoRoleHeader = role;
+    localStorage.setItem('batho_pele_role', role);
+  }
+}
+
 async function request(path, options = {}) {
+  const authHeaders = {};
+  if (authToken) authHeaders.Authorization = `Bearer ${authToken}`;
+  if (demoRoleHeader) authHeaders['X-Demo-Role'] = demoRoleHeader;
+
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...authHeaders, ...(options.headers || {}) },
     ...options,
   });
   const data = await res.json().catch(() => ({}));
@@ -65,6 +84,20 @@ export const api = {
   getCrews: () => request('/crews'),
   getAuditLogs: (limit = 60) => request(`/audit-logs?limit=${limit}`),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
+  login: (email, password) =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  getAuthMe: () => request('/auth/me'),
+  getIntegrationsStatus: () => request('/integrations/status'),
+  verifyCsdSupplier: (csdNumber) =>
+    request('/integrations/csd/verify', {
+      method: 'POST',
+      body: JSON.stringify({ csd_number: csdNumber }),
+    }),
+  simulateInboundWhatsApp: (payload) =>
+    request('/webhooks/whatsapp', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };
 
 export function formatZar(amount) {
