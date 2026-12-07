@@ -76,6 +76,8 @@ export const api = {
   },
   reportResidentFault: (payload) =>
     request('/public/report', { method: 'POST', body: JSON.stringify(payload) }),
+  trackResidentCase: (refNumber) =>
+    request(`/public/track/${encodeURIComponent(String(refNumber || '').trim())}`),
   submitResidentVerdict: (id, payload) =>
     request(`/public/work-orders/${id}/verify-resident`, {
       method: 'POST',

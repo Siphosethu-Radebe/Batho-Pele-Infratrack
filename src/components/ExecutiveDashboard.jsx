@@ -74,7 +74,7 @@ export default function ExecutiveDashboard({
     if (wardFilter !== 'ALL' && String(wo.ward_number) !== String(wardFilter)) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      return [wo.id, wo.title, wo.suburb, wo.street_address, wo.crew_name, wo.crew_csd_number, wo.client_entity]
+      return [wo.id, wo.case_number, wo.title, wo.suburb, wo.street_address, wo.crew_name, wo.crew_csd_number, wo.client_entity]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     }
@@ -467,7 +467,9 @@ export default function ExecutiveDashboard({
                             )}
                           </div>
                           <div className="font-semibold text-slate-900 line-clamp-1">{wo.title}</div>
-                          <div className="text-[10px] font-bold text-emerald-700">{wo.client_entity}</div>
+                          <div className="text-[10px] font-bold text-[#005A32]">
+                            {wo.client_entity} {wo.case_number ? `• Case: ${wo.case_number}` : ''}
+                          </div>
                         </td>
 
                         <td className="py-3 px-3">

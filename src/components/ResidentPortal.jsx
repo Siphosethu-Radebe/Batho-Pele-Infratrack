@@ -16,6 +16,9 @@ import {
   Navigation,
   Camera,
   X,
+  Copy,
+  Check,
+  FileCheck2,
 } from 'lucide-react';
 import { api, CATEGORY_META, formatDateTime, formatTimeAgo } from '../api.js';
 
@@ -49,6 +52,13 @@ export default function ResidentPortal({ onGlobalRefresh }) {
   const [residentPhoto, setResidentPhoto] = useState(null);
   const [reportResult, setReportResult] = useState(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [copiedCase, setCopiedCase] = useState(false);
+
+  // Live Case Number Tracker state
+  const [trackInput, setTrackInput] = useState('');
+  const [trackedCase, setTrackedCase] = useState(null);
+  const [trackError, setTrackError] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
 
   // Crowd-QA Dispute / Confirm inline state
   const [qaName, setQaName] = useState('Sipho Ndlovu (Ward Resident)');
@@ -114,6 +124,30 @@ export default function ResidentPortal({ onGlobalRefresh }) {
     const reader = new FileReader();
     reader.onload = () => setResidentPhoto(String(reader.result));
     reader.readAsDataURL(file);
+  };
+
+  const handleCopyCaseNumber = (caseNo) => {
+    if (!caseNo) return;
+    navigator.clipboard?.writeText(caseNo).catch(() => {});
+    setCopiedCase(true);
+    setTimeout(() => setCopiedCase(false), 2500);
+  };
+
+  const handleTrackCase = async (refOverride) => {
+    const query = String(refOverride ?? trackInput).trim();
+    if (!query) return;
+    setTrackInput(query);
+    setTrackLoading(true);
+    setTrackError('');
+    setTrackedCase(null);
+    try {
+      const res = await api.trackResidentCase(query);
+      setTrackedCase(res.case_record);
+    } catch (err) {
+      setTrackError(err.message);
+    } finally {
+      setTrackLoading(false);
+    }
   };
 
   const handleReportSubmit = async (e) => {
@@ -214,6 +248,151 @@ export default function ResidentPortal({ onGlobalRefresh }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Quick Live Case Number Tracker Bar (always accessible at top of Resident Portal) */}
+      <div className="bg-white border border-[#D4D2C7] rounded-[3px] p-4 space-y-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleTrackCase();
+          }}
+          className="flex flex-col sm:flex-row sm:items-center gap-2.5"
+        >
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#005A32] uppercase tracking-wide shrink-0">
+            <FileCheck2 className="w-4 h-4" />
+            <span>Track My Case Number:</span>
+          </div>
+          <div className="flex flex-1 gap-2">
+            <input
+              type="text"
+              value={trackInput}
+              onChange={(e) => setTrackInput(e.target.value)}
+              placeholder="Enter Case # (e.g. BP-2026-W18-1012 or BP-2026-W31-1001)"
+              className="flex-1 border border-[#B8B6AA] rounded-[2px] px-3 py-1.5 text-xs font-mono uppercase focus:outline-none focus:border-[#005A32]"
+            />
+            <button
+              type="submit"
+              disabled={trackLoading}
+              className="px-4 py-1.5 bg-[#005A32] hover:bg-[#003D22] text-white text-xs font-bold rounded-[2px] cursor-pointer shrink-0"
+            >
+              {trackLoading ? 'Looking up...' : 'Track Case'}
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <span className="text-[#636965] hidden md:inline">Try:</span>
+            {['BP-2026-W31-1001', 'BP-2026-W18-1012'].map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                onClick={() => handleTrackCase(sample)}
+                className="font-mono text-[10px] font-bold px-2 py-1 bg-[#F4F4EF] hover:bg-[#E8F2EC] border border-[#D4D2C7] rounded-[2px] cursor-pointer"
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
+        </form>
+
+        {trackError && (
+          <div className="p-2.5 bg-[#FDF2F2] border border-[#E5B4B4] text-[#7F1D1D] text-xs font-semibold rounded-[2px]">
+            {trackError}
+          </div>
+        )}
+
+        {trackedCase && (() => {
+          const stepIndex =
+            trackedCase.public_status === 'FIXED_VERIFIED'
+              ? 4
+              : ['FIXED_AWAITING_QA', 'UNDER_QUALITY_AUDIT'].includes(trackedCase.public_status)
+              ? 3
+              : trackedCase.public_status === 'CREW_ON_SITE'
+              ? 3
+              : trackedCase.public_status === 'CREW_DISPATCHED'
+              ? 2
+              : 1;
+          const steps = [
+            { num: 1, label: 'Case Logged', time: formatDateTime(trackedCase.created_at) },
+            { num: 2, label: 'Contractor Dispatched', time: formatDateTime(trackedCase.dispatched_at) },
+            { num: 3, label: 'Repair On-Site (20m GPS)', time: formatDateTime(trackedCase.completed_at) },
+            { num: 4, label: 'Verified Fixed ✓', time: formatDateTime(trackedCase.verified_at) },
+          ];
+
+          return (
+            <div className="bg-[#F4F4EF] border-2 border-[#005A32] rounded-[3px] p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D4D2C7] pb-2.5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm font-black text-[#005A32]">{trackedCase.case_number}</span>
+                    <span className="font-mono text-[11px] text-[#636965]">({trackedCase.id})</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-[2px] border ${(PUBLIC_STATUS_BADGE[trackedCase.public_status] || PUBLIC_STATUS_BADGE.REPORTED).cls}`}>
+                      {(PUBLIC_STATUS_BADGE[trackedCase.public_status] || PUBLIC_STATUS_BADGE.REPORTED).label}
+                    </span>
+                  </div>
+                  <div className="text-sm font-extrabold text-[#1A1D1A] mt-0.5">{trackedCase.title}</div>
+                  <div className="text-xs text-[#4B524D]">
+                    Ward {trackedCase.ward_number} ({trackedCase.ward_name}) • {trackedCase.street_address} • 👥 {trackedCase.resident_reports_count} residents affected
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTrackedCase(null)}
+                  className="p-1 text-[#4B524D] hover:text-[#1A1D1A] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* 4-Step Official Progress Stepper */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {steps.map((s) => {
+                  const done = stepIndex >= s.num;
+                  return (
+                    <div
+                      key={s.num}
+                      className={`p-2.5 rounded-[2px] border text-xs ${
+                        done
+                          ? 'bg-[#E8F2EC] border-[#005A32] text-[#003D22]'
+                          : 'bg-white border-[#D4D2C7] text-[#636965]'
+                      }`}
+                    >
+                      <div className="font-extrabold flex items-center gap-1.5">
+                        <span className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-mono ${done ? 'bg-[#005A32] text-white' : 'bg-[#E5E5DF] text-[#4B524D]'}`}>
+                          {s.num}
+                        </span>
+                        <span>{s.label}</span>
+                      </div>
+                      <div className="font-mono text-[10px] mt-1 pl-6">{done ? s.time : 'Pending'}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {(trackedCase.resident_photo_url || trackedCase.before_photo_url || trackedCase.after_photo_url) && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  {trackedCase.resident_photo_url && (
+                    <div className="bg-white border border-[#D4D2C7] rounded-[2px] overflow-hidden">
+                      <img src={trackedCase.resident_photo_url} alt="Citizen photo" className="w-full h-28 object-cover" />
+                      <div className="text-[10px] font-bold text-center py-1 bg-[#F4F4EF] text-[#1A1D1A]">CITIZEN PHOTO</div>
+                    </div>
+                  )}
+                  {trackedCase.before_photo_url && (
+                    <div className="bg-white border border-[#D4D2C7] rounded-[2px] overflow-hidden">
+                      <img src={trackedCase.before_photo_url} alt="Before repair" className="w-full h-28 object-cover" />
+                      <div className="text-[10px] font-bold text-center py-1 bg-amber-100 text-amber-900">BEFORE REPAIR</div>
+                    </div>
+                  )}
+                  {trackedCase.after_photo_url && (
+                    <div className="bg-white border border-[#D4D2C7] rounded-[2px] overflow-hidden">
+                      <img src={trackedCase.after_photo_url} alt="After repair" className="w-full h-28 object-cover" />
+                      <div className="text-[10px] font-bold text-center py-1 bg-[#E8F2EC] text-[#005A32]">AFTER REPAIR</div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* 3 Resident Touchpoint Tabs */}
@@ -602,32 +781,82 @@ export default function ResidentPortal({ onGlobalRefresh }) {
 
             {reportResult && (
               <div
-                className={`p-3.5 rounded-xl border text-xs space-y-1 ${
+                className={`p-4 rounded-[3px] border-2 text-xs space-y-2.5 ${
                   reportResult.error
-                    ? 'bg-red-50 border-red-200 text-red-800'
+                    ? 'bg-[#FDF2F2] border-[#A61C1C] text-[#7F1D1D]'
                     : reportResult.merged
-                    ? 'bg-amber-50 border-amber-300 text-amber-950'
-                    : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                    ? 'bg-[#FFF9E6] border-[#C59B27] text-[#5C4300]'
+                    : 'bg-[#E8F2EC] border-[#005A32] text-[#003D22]'
                 }`}
               >
                 {reportResult.error ? (
                   <p className="font-bold">{reportResult.error}</p>
                 ) : (
                   <>
-                    <div className="flex items-center gap-1.5 font-extrabold">
-                      {reportResult.merged ? (
-                        <GitMerge className="w-4 h-4 text-amber-700" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                      )}
-                      <span>
-                        {reportResult.merged ? '50m Smart Duplicate Merge Triggered!' : 'Fault Ticket Created!'}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 font-extrabold text-sm">
+                        {reportResult.merged ? (
+                          <GitMerge className="w-4 h-4 text-[#8A6808]" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4 text-[#005A32]" />
+                        )}
+                        <span>
+                          {reportResult.merged
+                            ? 'Merged Into Existing Municipal Case!'
+                            : 'Official Municipal Case Logged!'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-white border border-current rounded-[2px]">
+                        Ward {reportResult.work_order?.ward_number}
                       </span>
                     </div>
-                    <p>{reportResult.message}</p>
-                    <div className="font-mono text-[11px] font-bold pt-1">
-                      Ref: {reportResult.work_order?.id} • Affected Residents: {reportResult.work_order?.resident_reports_count} • Priority: {reportResult.work_order?.priority}
+
+                    {/* Prominent Case Number Receipt Box */}
+                    <div className="bg-white border-2 border-dashed border-[#005A32] rounded-[3px] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#4B524D]">
+                          Your Official Case Number
+                        </div>
+                        <div className="font-mono text-lg sm:text-xl font-black text-[#005A32] tracking-tight">
+                          {reportResult.case_number || reportResult.work_order?.case_number}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#636965]">
+                          Work Order: {reportResult.work_order?.id} • Affected Residents: {reportResult.work_order?.resident_reports_count} • Priority: {reportResult.work_order?.priority}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCaseNumber(reportResult.case_number || reportResult.work_order?.case_number)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F4F4EF] hover:bg-[#E8F2EC] text-[#1A1D1A] border border-[#B8B6AA] rounded-[2px] text-[11px] font-bold cursor-pointer"
+                        >
+                          {copiedCase ? <Check className="w-3.5 h-3.5 text-[#005A32]" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedCase ? 'Copied!' : 'Copy Case #'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTrackCase(reportResult.case_number || reportResult.work_order?.case_number)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#005A32] hover:bg-[#003D22] text-white rounded-[2px] text-[11px] font-bold cursor-pointer"
+                        >
+                          <FileCheck2 className="w-3.5 h-3.5" />
+                          Track Live
+                        </button>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(
+                            `Batho Pele InfraTrack Case Receipt\nCase Number: ${reportResult.case_number || reportResult.work_order?.case_number}\nLocation: ${reportResult.work_order?.street_address} (Ward ${reportResult.work_order?.ward_number})\nStatus: Logged for municipal repair.`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#25D366] text-[#1A1D1A] rounded-[2px] text-[11px] font-extrabold"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          Save to WhatsApp
+                        </a>
+                      </div>
                     </div>
+
+                    <p className="text-[#3D423E]">{reportResult.message}</p>
                   </>
                 )}
               </div>

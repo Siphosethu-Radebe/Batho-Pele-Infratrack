@@ -646,7 +646,7 @@ export function seedDatabase({ forceReset = false } = {}) {
 
   const insertWO = db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address, lat, lng,
+      id, case_number, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address, lat, lng,
       priority, status, assigned_crew_id, sla_hours, reported_by, estimated_cost_zar, claimed_cost_zar,
       invoice_number, invoice_status, certificate_number, materials_used,
       before_photo_url, before_lat, before_lng, before_captured_at, before_distance_m, before_hash, before_capture_source,
@@ -655,7 +655,7 @@ export function seedDatabase({ forceReset = false } = {}) {
       resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status,
       created_at, dispatched_at, completed_at, verified_at
     ) VALUES (
-      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
@@ -690,8 +690,10 @@ export function seedDatabase({ forceReset = false } = {}) {
   for (const wo of rawOrders) {
     const rSeed = residentSeeds[wo.id] || { reports: 1, confirms: 0, disputes: 0, qa: 'UNVERIFIED' };
     const mscoa = mscoaByCategory[wo.category] || '0140-2210-RDS';
+    const seqNum = wo.id.split('-').pop();
+    const caseNumber = `BP-2026-W${String(wo.ward_number).padStart(2, '0')}-${seqNum}`;
     insertWO.run(
-      wo.id, wo.client_entity, mscoa, wo.category, wo.department, wo.title, wo.description, wo.ward_number, wo.suburb, wo.street_address, wo.lat, wo.lng,
+      wo.id, caseNumber, wo.client_entity, mscoa, wo.category, wo.department, wo.title, wo.description, wo.ward_number, wo.suburb, wo.street_address, wo.lat, wo.lng,
       wo.priority, wo.status, wo.assigned_crew_id, wo.sla_hours, wo.reported_by, wo.estimated_cost_zar, wo.claimed_cost_zar,
       wo.invoice_number, wo.invoice_status, wo.certificate_number, wo.materials_used,
       wo.before_photo_url, wo.before_lat, wo.before_lng, wo.before_captured_at, wo.before_distance_m, wo.before_hash, wo.before_capture_source,

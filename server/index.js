@@ -270,16 +270,18 @@ app.post('/api/webhooks/whatsapp', (req, res) => {
     || db.prepare('SELECT * FROM wards LIMIT 1').get();
   const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
   const id = `WO-2026-${seq}`;
+  const caseNumber = formatCaseNumber(ward.ward_number, seq);
 
   db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
+      id, case_number, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
       lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
       estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
       resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status, created_at
-    ) VALUES (?, 'Emfuleni Local Municipality', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
+    ) VALUES (?, ?, 'Emfuleni Local Municipality', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
   `).run(
     id,
+    caseNumber,
     MSCOA_BY_CATEGORY[parsed.category] || '0140-2210-RDS',
     parsed.category,
     DEPARTMENT_BY_CATEGORY[parsed.category],
@@ -300,14 +302,15 @@ app.post('/api/webhooks/whatsapp', (req, res) => {
     actorRole: 'Inbound WhatsApp Webhook',
     action: 'WHATSAPP_FAULT_LOGGED',
     severity: 'INFO',
-    details: `Created ${id} (${parsed.category}, Ward ${ward.ward_number}) from inbound WhatsApp message: "${messageText}"`,
+    details: `Issued Case ${caseNumber} (${id}, ${parsed.category}, Ward ${ward.ward_number}) from inbound WhatsApp: "${messageText}"`,
   });
 
   res.status(201).json({
     handled: true,
     intent: 'REPORT_FAULT',
     work_order_id: id,
-    reply: `Ref ${id} logged for Ward ${ward.ward_number}! You will receive verified Before & After proof photos here when fixed.`,
+    case_number: caseNumber,
+    reply: `Official Case Number: ${caseNumber} (Ward ${ward.ward_number}). Track live progress anytime on Batho Pele InfraTrack — we will also send Before & After proof photos here when fixed.`,
   });
 });
 
@@ -450,26 +453,27 @@ app.get('/api/work-orders/:id', (req, res) => {
 // PUBLIC RESIDENT PORTAL & CROWD-QA VERIFICATION APIs
 // (Redacts sensitive contractor pricing, CSD numbers & internal audit flags)
 // =========================================================================
-app.get('/api/public/feed', (req, res) => {
-  const { ward, q } = req.query;
-  const wards = db
-    .prepare('SELECT ward_number, name, region, councillor_name, lat, lng FROM wards ORDER BY ward_number ASC')
-    .all();
+function formatCaseNumber(wardNumber, seq) {
+  return `BP-2026-W${String(wardNumber).padStart(2, '0')}-${seq}`;
+}
 
-  let orders = getAllEnrichedWorkOrders().map((o) => ({
+function toPublicItem(o) {
+  return {
     id: o.id,
+    case_number: o.case_number || formatCaseNumber(o.ward_number, o.id.split('-').pop()),
     client_entity: o.client_entity,
     category: o.category,
     title: o.title,
     description: o.description,
     ward_number: o.ward_number,
     ward_name: o.ward_name,
+    councillor_name: o.councillor_name,
     suburb: o.suburb,
     street_address: o.street_address,
     lat: o.lat,
     lng: o.lng,
     priority: o.priority,
-    // Public-safe status (hide internal SIU fraud flags from public board while showing "Under Quality Audit")
+    sla_hours: o.sla_hours,
     public_status:
       o.status === 'VERIFIED'
         ? 'FIXED_VERIFIED'
@@ -494,9 +498,19 @@ app.get('/api/public/feed', (req, res) => {
     resident_qa_status: o.resident_qa_status || 'UNVERIFIED',
     resident_photo_url: o.resident_photo_url || null,
     created_at: o.created_at,
+    dispatched_at: o.dispatched_at,
     completed_at: o.completed_at,
     verified_at: o.verified_at,
-  }));
+  };
+}
+
+app.get('/api/public/feed', (req, res) => {
+  const { ward, q } = req.query;
+  const wards = db
+    .prepare('SELECT ward_number, name, region, councillor_name, lat, lng FROM wards ORDER BY ward_number ASC')
+    .all();
+
+  let orders = getAllEnrichedWorkOrders().map(toPublicItem);
 
   if (ward && ward !== 'ALL') {
     orders = orders.filter((o) => String(o.ward_number) === String(ward));
@@ -504,7 +518,7 @@ app.get('/api/public/feed', (req, res) => {
   if (q && String(q).trim()) {
     const term = String(q).trim().toLowerCase();
     orders = orders.filter((o) =>
-      [o.id, o.title, o.street_address, o.suburb, o.ward_name]
+      [o.id, o.case_number, o.title, o.street_address, o.suburb, o.ward_name]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(term))
     );
@@ -523,6 +537,18 @@ app.get('/api/public/feed', (req, res) => {
   };
 
   res.json({ wards, items: orders, recent_feedback: recentFeedback, stats });
+});
+
+// Resident Live Case Number Lookup (by Case Number BP-2026-W18-1012 OR Work Order ID WO-2026-1012)
+app.get('/api/public/track/:ref', (req, res) => {
+  const query = String(req.params.ref || '').trim().toUpperCase();
+  const match = getAllEnrichedWorkOrders().find(
+    (o) => (o.case_number && o.case_number.toUpperCase() === query) || o.id.toUpperCase() === query
+  );
+  if (!match) {
+    return res.status(404).json({ error: `Case number "${req.params.ref}" was not found in the municipal register.` });
+  }
+  res.json({ case_record: toPublicItem(match) });
 });
 
 // Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge + Optional Citizen Photo
@@ -609,15 +635,17 @@ app.post('/api/public/report', (req, res) => {
     const updated = getAllEnrichedWorkOrders().find((o) => o.id === matchedOrder.id);
     return res.json({
       merged: true,
+      case_number: updated.case_number,
       distance_m: matchedDist,
       work_order: updated,
-      message: `Duplicate prevented! Your report was ${matchedDist}m from existing ticket ${matchedOrder.id} and merged automatically (${newCount} residents now tracked for WhatsApp updates).`,
+      message: `Duplicate prevented! Your report was ${matchedDist}m from existing case ${updated.case_number} and merged automatically (${newCount} residents now tracked for WhatsApp updates).`,
     });
   }
 
-  // No nearby duplicate -> create new prioritized Work Order
+  // No nearby duplicate -> create new prioritized Work Order with official Case Number
   const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
   const id = `WO-2026-${seq}`;
+  const caseNumber = formatCaseNumber(ward.ward_number, seq);
 
   let savedPhotoUrl = null;
   if (photo_data_url) {
@@ -644,14 +672,15 @@ app.post('/api/public/report', (req, res) => {
 
   db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
+      id, case_number, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
       lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
       estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
       resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status, resident_photo_url,
       created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?, ?)
   `).run(
     id,
+    caseNumber,
     clientEntity,
     MSCOA_BY_CATEGORY[category] || '0140-2210-RDS',
     category,
@@ -679,14 +708,15 @@ app.post('/api/public/report', (req, res) => {
     actorRole: 'Resident Portal',
     action: 'RESIDENT_FAULT_LOGGED',
     severity: 'INFO',
-    details: `New ${category} ticket ${id} logged by resident at ${street_address} (Ward ${ward_number})${savedPhotoUrl ? ' with optional citizen photo attached' : ' (no photo attached)'}.`,
+    details: `Issued Case ${caseNumber} (${id}, ${category}) at ${street_address}, Ward ${ward_number}${savedPhotoUrl ? ' with optional citizen photo attached' : ''}.`,
   });
 
   const created = getAllEnrichedWorkOrders().find((o) => o.id === id);
   res.status(201).json({
     merged: false,
+    case_number: caseNumber,
     work_order: created,
-    message: `Ticket ${id} created for Ward ${ward_number}!${savedPhotoUrl ? ' Your photo has been attached for the dispatch team.' : ''} You will receive a verified Before & After WhatsApp update when fixed.`,
+    message: `Case ${caseNumber} has been logged for Ward ${ward_number}!${savedPhotoUrl ? ' Your photo has been attached for the dispatch team.' : ''} Save your case number to track live progress.`,
   });
 });
 
@@ -814,18 +844,20 @@ app.post('/api/work-orders', requirePermission('canDispatch'), (req, res) => {
 
   const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
   const id = `WO-2026-${seq}`;
+  const caseNumber = formatCaseNumber(ward.ward_number, seq);
   const now = new Date().toISOString();
   const status = assigned_crew_id ? 'DISPATCHED' : 'REPORTED';
 
   db.prepare(`
     INSERT INTO work_orders (
-      id, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
+      id, case_number, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
       lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
       estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
       created_at, dispatched_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'UNBILLED', '[]', 60, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'UNBILLED', '[]', 60, ?, ?)
   `).run(
     id,
+    caseNumber,
     client_entity,
     MSCOA_BY_CATEGORY[category] || '0140-2210-RDS',
     category,

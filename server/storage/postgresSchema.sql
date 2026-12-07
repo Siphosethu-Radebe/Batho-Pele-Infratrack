@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS crews (
 
 CREATE TABLE IF NOT EXISTS work_orders (
   id TEXT PRIMARY KEY,
+  case_number TEXT NOT NULL DEFAULT '',
   client_entity TEXT NOT NULL,
   mscoa_vote_code TEXT NOT NULL DEFAULT '0140-2210-RDS',
   category TEXT NOT NULL,

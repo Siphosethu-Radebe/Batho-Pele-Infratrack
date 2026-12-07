@@ -52,6 +52,7 @@ export function initSchema() {
 
     CREATE TABLE IF NOT EXISTS work_orders (
       id TEXT PRIMARY KEY,
+      case_number TEXT NOT NULL DEFAULT '',
       client_entity TEXT NOT NULL,
       mscoa_vote_code TEXT NOT NULL DEFAULT '0140-2210-RDS',
       category TEXT NOT NULL,
@@ -202,10 +203,10 @@ export function logAudit({
   stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt);
 }
 
-// Auto-migrate if older schema lacks resident_photo_url column
+// Auto-migrate if older schema lacks case_number column
 try {
   const cols = db.prepare('PRAGMA table_info(work_orders)').all().map((c) => c.name);
-  if (cols.length > 0 && !cols.includes('resident_photo_url')) {
+  if (cols.length > 0 && !cols.includes('case_number')) {
     resetSchema();
   } else {
     initSchema();
