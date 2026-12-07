@@ -1,22 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --sanral-orange: #F26522;
-  --sanral-orange-dark: #D45012;
-  --sanral-orange-soft: #FFF3EC;
-  --sanral-asphalt: #1A1F2B;
-  --sanral-asphalt-soft: #2B3242;
-  --sanral-green: #007A4D;
-  --sanral-canvas: #F4F6F8;
-  --sanral-border: #D8DFE6;
-  --sanral-ink: #1A1F2B;
-  --sanral-muted: #525D6E;
-  --sanral-crimson: #C81E1E;
+  --sanral-navy: #003A70;
+  --sanral-navy-dark: #00284E;
+  --sanral-blue: #0066B3;
+  --sanral-blue-soft: #EDF4FA;
+  --sanral-canvas: #F5F7FA;
+  --sanral-border: #DCE3EC;
+  --sanral-ink: #0F172A;
+  --sanral-muted: #475569;
 }
 
 @layer base {
   body {
-    font-family: 'Open Sans', Arial, Helvetica, sans-serif;
+    font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     background-color: var(--sanral-canvas);
     color: var(--sanral-ink);
   }
@@ -30,29 +27,21 @@
   }
 }
 
-/* SANRAL Orange + Asphalt + SA Green Ribbon */
+/* Subtle Corporate Blue Accent Bar */
 .sa-flag-ribbon {
-  height: 4px;
-  background: linear-gradient(
-    90deg,
-    #F26522 0%,
-    #F26522 52%,
-    #1A1F2B 52%,
-    #1A1F2B 74%,
-    #007A4D 74%,
-    #007A4D 100%
-  );
+  height: 3px;
+  background: linear-gradient(90deg, #003A70 0%, #0066B3 65%, #38BDF8 100%);
 }
 
-/* Crisp Modern SANRAL SOC Geometry */
+/* Clean, Modern Corporate Border Radius */
 .gov-portal-shell .rounded-2xl,
 .gov-portal-shell .rounded-xl,
 .gov-portal-shell .rounded-lg {
-  border-radius: 4px !important;
+  border-radius: 6px !important;
 }
 
 .gov-portal-shell .rounded-full:not(.keep-circle) {
-  border-radius: 3px !important;
+  border-radius: 4px !important;
 }
 
 .leaflet-container {
@@ -61,9 +50,9 @@
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 4px !important;
-  border: 1px solid #C5CFD9 !important;
-  box-shadow: 0 8px 20px rgba(26, 31, 43, 0.15) !important;
+  border-radius: 6px !important;
+  border: 1px solid #CBD5E1 !important;
+  box-shadow: 0 8px 20px rgba(0, 58, 112, 0.14) !important;
   padding: 0 !important;
 }
 
@@ -82,7 +71,7 @@
   animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
-/* Smooth Live Telemetry Ticker */
+/* Smooth Live Operations Ticker */
 @keyframes gov-marquee {
   0% { transform: translateX(0%); }
   100% { transform: translateX(-50%); }
@@ -91,49 +80,33 @@
 .gov-ticker-track {
   display: flex;
   width: max-content;
-  animation: gov-marquee 34s linear infinite;
+  animation: gov-marquee 36s linear infinite;
 }
 
 .gov-ticker-track:hover {
   animation-play-state: paused;
 }
 
-/* Crisp Interactive Depth Cards with SANRAL Orange Hover Highlight */
+/* Subtle Executive Lift Cards */
 .gov-3d-card {
   position: relative;
   overflow: hidden;
-  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease, border-color 220ms ease;
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
 }
 
 .gov-3d-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 24px -10px rgba(242, 101, 34, 0.22);
-  border-color: #F26522;
-}
-
-.gov-3d-card::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -130%;
-  width: 65%;
-  height: 100%;
-  background: linear-gradient(110deg, transparent 20%, rgba(242, 101, 34, 0.1) 50%, transparent 80%);
-  transition: left 620ms ease;
-  pointer-events: none;
-}
-
-.gov-3d-card:hover::after {
-  left: 145%;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -8px rgba(0, 58, 112, 0.15);
+  border-color: #0066B3;
 }
 
 @keyframes gov-fade-up {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .gov-fade-in {
-  animation: gov-fade-up 340ms ease-out both;
+  animation: gov-fade-up 300ms ease-out both;
 }
 
 @media print {

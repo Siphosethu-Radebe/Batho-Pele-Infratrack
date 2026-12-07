@@ -146,76 +146,73 @@ export default function App() {
       : 'Services for Residents (Report Faults & Track Case Numbers)';
 
   return (
-    <div className="gov-portal-shell min-h-screen flex flex-col bg-[#F4F6F8] text-[#1A1F2B]">
-      {/* SANRAL Signature Orange + Asphalt + SA Green Ribbon */}
-      <div className="sa-flag-ribbon" />
-
-      {/* 1. SANRAL-Style Top Utility & Accessibility Strip */}
-      <div className="bg-[#1A1F2B] text-[#D8DFE6] text-[11px]">
+    <div className="gov-portal-shell min-h-screen flex flex-col bg-[#F5F7FA] text-[#0F172A]">
+      {/* 1. Clean SANRAL Corporate Navy Top Utility Bar */}
+      <div className="bg-[#00284E] text-[#CBD5E1] text-[11px]">
         <div className="max-w-[1260px] mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <a href="#main-content" className="underline hover:text-[#F26522] font-medium">
+            <a href="#main-content" className="underline hover:text-white font-medium">
               Skip to main content
             </a>
-            <span className="text-[#4B5568]">|</span>
-            <span className="font-bold text-white">South African National Infrastructure Portal</span>
-            <span className="text-[#4B5568] hidden sm:inline">|</span>
-            <span className="hidden sm:inline text-[#9AA5B4]">
+            <span className="text-[#3B628A]">|</span>
+            <span className="font-semibold text-white">South African National Infrastructure Portal</span>
+            <span className="text-[#3B628A] hidden sm:inline">|</span>
+            <span className="hidden sm:inline text-[#94B3D3]">
               Building South Africa Through Verified Infrastructure • Data-Free Ready
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1" aria-label="Text size">
-              <span className="text-[#9AA5B4] mr-0.5">Text size:</span>
+              <span className="text-[#94B3D3] mr-0.5">Text size:</span>
               <button
                 type="button"
                 onClick={() => setFontScale((s) => Math.max(90, s - 8))}
-                className="px-1.5 py-0.5 border border-[#3E4758] bg-[#2B3242] hover:bg-[#F26522] text-white font-bold text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 border border-[#2B547E] bg-[#003A70] hover:bg-[#0066B3] text-white font-bold text-[10px] cursor-pointer"
               >
                 A-
               </button>
               <button
                 type="button"
                 onClick={() => setFontScale(100)}
-                className="px-1.5 py-0.5 border border-[#3E4758] bg-[#2B3242] hover:bg-[#F26522] text-white font-bold text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 border border-[#2B547E] bg-[#003A70] hover:bg-[#0066B3] text-white font-bold text-[10px] cursor-pointer"
               >
                 A
               </button>
               <button
                 type="button"
                 onClick={() => setFontScale((s) => Math.min(116, s + 8))}
-                className="px-1.5 py-0.5 border border-[#3E4758] bg-[#2B3242] hover:bg-[#F26522] text-white font-bold text-[10px] cursor-pointer"
+                className="px-1.5 py-0.5 border border-[#2B547E] bg-[#003A70] hover:bg-[#0066B3] text-white font-bold text-[10px] cursor-pointer"
               >
                 A+
               </button>
             </div>
-            <span className="text-[#4B5568] hidden md:inline">|</span>
-            <span className="hidden md:inline-flex items-center gap-1 font-bold text-[#F26522]">
-              <PhoneCall className="w-3 h-3" />
+            <span className="text-[#3B628A] hidden md:inline">|</span>
+            <span className="hidden md:inline-flex items-center gap-1 font-semibold text-white">
+              <PhoneCall className="w-3 h-3 text-[#60A5FA]" />
               Anti-Corruption Hotline: 0800 701 701
             </span>
           </div>
         </div>
       </div>
 
-      {/* 2. Clean White SANRAL Corporate Masthead */}
-      <header className="bg-white border-b border-[#D8DFE6] shadow-2xs">
+      {/* 2. Pure White SANRAL Corporate Masthead */}
+      <header className="bg-white border-b border-[#DCE3EC] shadow-2xs">
         <div className="max-w-[1260px] mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <img
               src="/logo.svg"
-              alt="Batho Pele InfraTrack — South African Infrastructure Mark"
-              className="w-15 h-15 sm:w-16 sm:h-16 object-contain shrink-0"
+              alt="Batho Pele InfraTrack Logo"
+              className="w-14 h-14 object-contain shrink-0"
             />
-            <div className="border-l-2 border-[#F26522] pl-3.5">
-              <div className="font-gov-serif text-lg sm:text-xl font-black tracking-tight text-[#1A1F2B] leading-none">
-                BATHO PELE <span className="text-[#F26522]">INFRATRACK</span>
+            <div className="border-l-2 border-[#003A70] pl-3.5">
+              <div className="font-gov-serif text-lg sm:text-xl font-extrabold tracking-tight text-[#003A70] leading-none">
+                BATHO PELE <span className="text-[#0066B3]">INFRATRACK</span>
               </div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#525D6E] mt-1">
-                Municipal &amp; SOE Infrastructure Verification Agency
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#475569] mt-1">
+                Municipal &amp; SOE Infrastructure Verification Portal
               </div>
-              <div className="text-[11px] text-[#007A4D] font-bold mt-0.5">
+              <div className="text-[11px] text-[#64748B] font-medium mt-0.5">
                 Building South Africa Through Verified Roads, Water &amp; Public Lighting
               </div>
             </div>
@@ -228,24 +225,24 @@ export default function App() {
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 placeholder="Search Case # or Work Order..."
-                className="border border-[#C5CFD9] bg-white px-2.5 py-1.5 text-xs w-48 sm:w-56 focus:outline-none focus:border-[#F26522]"
+                className="border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs w-48 sm:w-56 focus:outline-none focus:border-[#0066B3]"
               />
               <button
                 type="submit"
-                className="bg-[#F26522] hover:bg-[#D45012] text-white px-3.5 py-1.5 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
+                className="bg-[#003A70] hover:bg-[#0066B3] text-white px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition"
               >
                 <Search className="w-3.5 h-3.5" />
                 Search
               </button>
             </form>
 
-            <div className="flex flex-wrap items-center gap-2 bg-[#F4F6F8] border border-[#D8DFE6] px-2.5 py-1.5 text-xs">
-              <UserCheck className="w-3.5 h-3.5 text-[#F26522] shrink-0" />
-              <span className="font-bold text-[#1A1F2B] text-[11px]">Official Role:</span>
+            <div className="flex flex-wrap items-center gap-2 bg-[#F8FAFC] border border-[#DCE3EC] px-2.5 py-1.5 text-xs">
+              <UserCheck className="w-3.5 h-3.5 text-[#0066B3] shrink-0" />
+              <span className="font-semibold text-[#334155] text-[11px]">Official Role:</span>
               <select
                 value={activeRoleId}
                 onChange={(e) => handleRoleSwitch(e.target.value)}
-                className="bg-white border border-[#C5CFD9] px-2 py-0.5 text-xs font-bold text-[#1A1F2B] focus:outline-none focus:border-[#F26522]"
+                className="bg-white border border-[#CBD5E1] px-2 py-0.5 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0066B3]"
               >
                 {OFFICIAL_ROLES.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -253,17 +250,17 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-[#FFF3EC] text-[#D45012] border border-[#FBC9B0]">
+              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]">
                 {activeRole.badge}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 3. SANRAL Asphalt Dark Navigation Bar with Signature Orange Active Highlight */}
-        <nav className="bg-[#1A1F2B] text-white border-b-4 border-b-[#F26522]">
+        {/* 3. Classic SANRAL Corporate Blue Navigation Bar */}
+        <nav className="bg-[#003A70] text-white border-b-3 border-b-[#0066B3]">
           <div className="max-w-[1260px] mx-auto px-4 flex flex-wrap items-center justify-between">
-            <div className="flex items-stretch overflow-x-auto divide-x divide-[#2E3647]">
+            <div className="flex items-stretch overflow-x-auto divide-x divide-[#144E85]">
               {[
                 { id: 'DASHBOARD', label: 'PMU & Finance Gate' },
                 { id: 'FIELD', label: 'Contractor Field App (PWA)' },
@@ -277,8 +274,8 @@ export default function App() {
                     onClick={() => setMode(item.id)}
                     className={`px-4 sm:px-5 py-3 text-xs sm:text-[13px] font-bold transition cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-[#F26522] text-white'
-                        : 'text-[#E5EAF0] hover:bg-[#2B3242] hover:text-white'
+                        ? 'bg-[#0066B3] text-white'
+                        : 'text-[#E2EDF7] hover:bg-[#004C8C] hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -291,7 +288,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => loadAll(false)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2B3242] hover:bg-[#F26522] text-white border border-[#3E4758] text-[11px] font-bold cursor-pointer transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#00284E] hover:bg-[#0066B3] text-white border border-[#245C91] text-[11px] font-semibold cursor-pointer transition"
               >
                 <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
                 Refresh
@@ -299,7 +296,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleResetDemo}
-                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2B3242] hover:bg-[#F26522] text-white border border-[#3E4758] text-[11px] font-bold cursor-pointer transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#00284E] hover:bg-[#0066B3] text-white border border-[#245C91] text-[11px] font-semibold cursor-pointer transition"
               >
                 <RotateCcw className="w-3 h-3" />
                 Reset Demo
@@ -308,51 +305,51 @@ export default function App() {
           </div>
         </nav>
 
-        {/* 4. Crisp Breadcrumb Strip */}
-        <div className="bg-white border-b border-[#E5EAF0]">
-          <div className="max-w-[1260px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#525D6E]">
+        {/* 4. Clean Breadcrumb Strip */}
+        <div className="bg-white border-b border-[#E2E8F0]">
+          <div className="max-w-[1260px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setMode('DASHBOARD')}
-                className="text-[#F26522] underline font-bold cursor-pointer"
+                className="text-[#0066B3] hover:underline font-semibold cursor-pointer"
               >
                 Home
               </button>
-              <ChevronRight className="w-3.5 h-3.5 text-[#9AA5B4]" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
               <span>Contractor Proof-of-Work &amp; SLA</span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#9AA5B4]" />
-              <span className="font-bold text-[#1A1F2B]">{currentBreadcrumb}</span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
+              <span className="font-bold text-[#0F172A]">{currentBreadcrumb}</span>
             </div>
-            <div className="text-[11px] font-bold text-[#007A4D] hidden md:block">
+            <div className="text-[11px] font-semibold text-[#003A70] hidden md:block">
               MFMA Sec. 65 • National Treasury CSD • POPIA Compliant
             </div>
           </div>
         </div>
       </header>
 
-      {/* 5. Live SANRAL-Style Operations Ticker */}
+      {/* 5. Calm Corporate Live Operations Ticker */}
       <div className="max-w-[1260px] w-full mx-auto px-4 pt-4">
-        <div className="bg-white border border-[#D8DFE6] border-l-4 border-l-[#F26522] text-xs text-[#1A1F2B] flex items-center overflow-hidden">
-          <div className="bg-[#F26522] text-white px-3 py-2 font-extrabold uppercase tracking-wider text-[10px] flex items-center gap-1.5 shrink-0 z-10">
-            <span className="keep-circle w-2 h-2 rounded-full bg-white animate-ping" />
-            <span>LIVE OPS</span>
+        <div className="bg-white border border-[#DCE3EC] border-l-4 border-l-[#0066B3] text-xs text-[#1E293B] flex items-center overflow-hidden">
+          <div className="bg-[#003A70] text-white px-3 py-2 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5 shrink-0 z-10">
+            <span className="keep-circle w-2 h-2 rounded-full bg-[#38BDF8] animate-ping" />
+            <span>LIVE FEED</span>
           </div>
           <div className="flex-1 overflow-hidden py-2">
-            <div className="gov-ticker-track gap-10 px-4 text-xs font-semibold">
+            <div className="gov-ticker-track gap-10 px-4 text-xs font-medium">
               {[0, 1].map((dup) => (
                 <div key={dup} className="flex items-center gap-10 shrink-0">
-                  <span className="text-[#C81E1E] font-bold">
-                    ● GHOST-BILLING BLOCKED: R {(summary?.kpis?.blocked_fraud_zar || 82700).toLocaleString('en-ZA')} frozen by 20m GPS &amp; SHA-256 Gate
+                  <span className="text-[#B91C1C] font-semibold">
+                    ● Ghost-Billing Blocked: R {(summary?.kpis?.blocked_fraud_zar || 82700).toLocaleString('en-ZA')} frozen by 20m GPS &amp; SHA-256 Gate
                   </span>
-                  <span className="text-[#1A1F2B]">
-                    ● 20m STRICT GEOFENCE ACTIVE across {summary?.wards?.length || 8} Wards &amp; SANRAL / SOE Corridors
+                  <span className="text-[#003A70] font-semibold">
+                    ● 20m Strict Geofence Active across {summary?.wards?.length || 8} Wards &amp; SANRAL / SOE Corridors
                   </span>
-                  <span className="text-[#007A4D] font-bold">
-                    ● MFMA SEC. 65: {certificates.length} Completion Certificates issued with 10% Defects Retention
+                  <span className="text-[#15803D] font-semibold">
+                    ● MFMA Sec. 65: {certificates.length} Completion Certificates issued with 10% Defects Retention
                   </span>
-                  <span className="text-[#D45012] font-bold">
-                    ● WHATSAPP BRIDGE: {whatsappNotifications.length} Verified Before/After Proof Cards sent to Ward Councillors
+                  <span className="text-[#0066B3] font-semibold">
+                    ● WhatsApp Bridge: {whatsappNotifications.length} Verified Proof Cards dispatched to Ward Councillors
                   </span>
                 </div>
               ))}
@@ -361,23 +358,23 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMode('RESIDENT')}
-            className="bg-[#FFF3EC] hover:bg-[#FFE4D4] border-l border-[#D8DFE6] px-3 py-2 text-[#D45012] font-extrabold cursor-pointer shrink-0 text-[11px]"
+            className="bg-[#EDF4FA] hover:bg-[#DCEBFA] border-l border-[#DCE3EC] px-3 py-2 text-[#003A70] font-bold cursor-pointer shrink-0 text-[11px]"
           >
             Report / Track Case →
           </button>
         </div>
       </div>
 
-      {/* 6. Clean White Institutional Content Sheet */}
+      {/* 6. Clean White Corporate Content Sheet */}
       <main id="main-content" className="flex-1 max-w-[1260px] w-full mx-auto px-4 py-4">
-        <div className="bg-white border border-[#D8DFE6] p-4 sm:p-6 shadow-xs">
+        <div className="bg-white border border-[#DCE3EC] p-4 sm:p-6 shadow-2xs">
           {error && (
-            <div className="mb-4 p-3.5 bg-[#FEF2F2] border border-[#FECACA] border-l-4 border-l-[#C81E1E] text-[#991B1B] text-xs flex items-center justify-between">
+            <div className="mb-4 p-3.5 bg-[#FEF2F2] border border-[#FECACA] border-l-4 border-l-[#B91C1C] text-[#991B1B] text-xs flex items-center justify-between">
               <span className="font-semibold">{error}</span>
               <button
                 type="button"
                 onClick={() => loadAll(false)}
-                className="px-3 py-1 bg-[#C81E1E] text-white text-xs font-bold cursor-pointer"
+                className="px-3 py-1 bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
               >
                 Retry
               </button>
@@ -386,8 +383,8 @@ export default function App() {
 
           {loading ? (
             <div className="py-20 text-center space-y-2">
-              <RefreshCw className="w-6 h-6 text-[#F26522] animate-spin mx-auto" />
-              <p className="text-sm font-semibold text-[#525D6E]">
+              <RefreshCw className="w-6 h-6 text-[#0066B3] animate-spin mx-auto" />
+              <p className="text-sm font-semibold text-[#475569]">
                 Loading South African Infrastructure Verification Registry...
               </p>
             </div>
@@ -418,37 +415,37 @@ export default function App() {
         </div>
       </main>
 
-      {/* 7. SANRAL Asphalt & Orange Institutional Footer */}
+      {/* 7. Clean SANRAL Corporate Navy Footer */}
       <footer className="mt-8">
         <div className="sa-flag-ribbon" />
-        <div className="bg-[#1A1F2B] text-[#E5EAF0] border-t-4 border-[#F26522]">
+        <div className="bg-[#003A70] text-[#E2EDF7]">
           <div className="max-w-[1260px] mx-auto px-4 py-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-xs">
             <div>
-              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#2E3647] pb-1.5 mb-2.5">
+              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#1A548A] pb-1.5 mb-2.5">
                 Batho Pele InfraTrack
               </h4>
-              <p className="text-[#9AA5B4] leading-relaxed">
-                External contractor proof-of-work and SLA enforcement platform designed for South African District/Local Municipalities, SANRAL corridors, Rand Water, and Eskom subcontractors.
+              <p className="text-[#BFD6EC] leading-relaxed">
+                External contractor proof-of-work and SLA enforcement platform for South African Municipalities, SANRAL corridors, Rand Water, and Eskom subcontractors.
               </p>
             </div>
 
             <div>
-              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#2E3647] pb-1.5 mb-2.5">
+              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#1A548A] pb-1.5 mb-2.5">
                 Services for Residents
               </h4>
-              <ul className="space-y-1.5 text-[#9AA5B4]">
+              <ul className="space-y-1.5 text-[#BFD6EC]">
                 <li>
-                  <button type="button" onClick={() => setMode('RESIDENT')} className="hover:text-[#F26522] underline cursor-pointer">
+                  <button type="button" onClick={() => setMode('RESIDENT')} className="hover:text-white underline cursor-pointer">
                     Report a Pothole, Burst Pipe or Streetlight
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setMode('RESIDENT')} className="hover:text-[#F26522] underline cursor-pointer">
+                  <button type="button" onClick={() => setMode('RESIDENT')} className="hover:text-white underline cursor-pointer">
                     Track My Case Number (BP-2026)
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => setMode('RESIDENT')} className="hover:text-[#F26522] underline cursor-pointer">
+                  <button type="button" onClick={() => setMode('RESIDENT')} className="hover:text-white underline cursor-pointer">
                     Crowd-Verify Contractor Repair Quality
                   </button>
                 </li>
@@ -456,10 +453,10 @@ export default function App() {
             </div>
 
             <div>
-              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#2E3647] pb-1.5 mb-2.5">
+              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#1A548A] pb-1.5 mb-2.5">
                 Statutory Compliance
               </h4>
-              <ul className="space-y-1.5 text-[#9AA5B4]">
+              <ul className="space-y-1.5 text-[#BFD6EC]">
                 <li>• MFMA Act 56 of 2003 (Section 65 Payouts)</li>
                 <li>• National Treasury CSD &amp; SARS Tax Pin Gate</li>
                 <li>• mSCOA Financial Segment Mapping</li>
@@ -468,12 +465,12 @@ export default function App() {
             </div>
 
             <div>
-              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#2E3647] pb-1.5 mb-2.5">
+              <h4 className="font-gov-serif font-bold text-white uppercase tracking-wider text-[11px] border-b border-[#1A548A] pb-1.5 mb-2.5">
                 National Hotlines
               </h4>
-              <ul className="space-y-1.5 text-[#9AA5B4]">
+              <ul className="space-y-1.5 text-[#BFD6EC]">
                 <li>
-                  Anti-Corruption Hotline: <b className="text-[#F26522]">0800 701 701</b>
+                  Anti-Corruption Hotline: <b className="text-white">0800 701 701</b>
                 </li>
                 <li>
                   Presidential Hotline: <b className="text-white">17737</b>
@@ -481,15 +478,15 @@ export default function App() {
                 <li>
                   SIU Whistleblower Desk: <b className="text-white">0800 037 774</b>
                 </li>
-                <li className="text-[11px] text-[#788496] pt-1">
+                <li className="text-[11px] text-[#94B3D3] pt-1">
                   POPIA SA Data Residency (af-south-1)
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="bg-[#11151E] border-t border-[#262D3D] py-3 px-4">
-            <div className="max-w-[1260px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8B97A8]">
+          <div className="bg-[#00284E] border-t border-[#144675] py-3 px-4">
+            <div className="max-w-[1260px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#94B3D3]">
               <span>© {new Date().getFullYear()} Batho Pele InfraTrack • Republic of South Africa Infrastructure Verification Portal</span>
               <span>Building South Africa Through Verified Roads, Water &amp; Public Lighting</span>
             </div>

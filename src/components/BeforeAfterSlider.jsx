@@ -7,16 +7,16 @@ export default function BeforeAfterSlider({ beforeUrl, afterUrl, beforeLabel = '
   if (!beforeUrl || !afterUrl) return null;
 
   return (
-    <div className="bg-white border border-[#D8DFE6] overflow-hidden">
-      <div className="px-3.5 py-2 bg-[#1A1F2B] text-white flex items-center justify-between text-xs font-bold">
+    <div className="bg-white border border-[#DCE3EC] overflow-hidden">
+      <div className="px-3.5 py-2 bg-[#003A70] text-white flex items-center justify-between text-xs font-bold">
         <span className="flex items-center gap-1.5">
-          <MoveHorizontal className="w-4 h-4 text-[#F26522]" />
+          <MoveHorizontal className="w-4 h-4 text-[#60A5FA]" />
           Interactive Before / After Wipe Comparison (Drag Slider)
         </span>
-        <span className="font-mono text-[11px] text-[#F26522]">{pos}% REVEAL</span>
+        <span className="font-mono text-[11px] text-[#93C5FD]">{pos}% REVEAL</span>
       </div>
 
-      <div className="relative aspect-[16/9] w-full bg-[#1A1F2B] select-none overflow-hidden">
+      <div className="relative aspect-[16/9] w-full bg-[#0F172A] select-none overflow-hidden">
         <img src={afterUrl} alt={afterLabel} className="absolute inset-0 w-full h-full object-cover" />
 
         <div
@@ -27,18 +27,18 @@ export default function BeforeAfterSlider({ beforeUrl, afterUrl, beforeLabel = '
         </div>
 
         <div
-          className="absolute top-0 bottom-0 w-1 bg-[#F26522] shadow-[0_0_14px_rgba(242,101,34,0.9)] pointer-events-none"
+          className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_12px_rgba(0,102,179,0.9)] pointer-events-none"
           style={{ left: `${pos}%` }}
         >
-          <div className="keep-circle absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#1A1F2B] border-2 border-[#F26522] text-white flex items-center justify-center shadow-lg">
+          <div className="keep-circle absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#003A70] border-2 border-white text-white flex items-center justify-center shadow-lg">
             <MoveHorizontal className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="absolute top-3 left-3 bg-[#1A1F2B]/90 text-white font-mono text-[11px] font-bold px-2.5 py-1 border border-[#F26522]">
+        <div className="absolute top-3 left-3 bg-[#0F172A]/85 text-white font-mono text-[11px] font-bold px-2.5 py-1 border border-white/30">
           {beforeLabel}
         </div>
-        <div className="absolute top-3 right-3 bg-[#007A4D]/95 text-white font-mono text-[11px] font-bold px-2.5 py-1 border border-[#4ADE80]">
+        <div className="absolute top-3 right-3 bg-[#003A70]/90 text-white font-mono text-[11px] font-bold px-2.5 py-1 border border-[#60A5FA]">
           {afterLabel}
         </div>
 
