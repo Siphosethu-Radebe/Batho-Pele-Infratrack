@@ -91,6 +91,10 @@ export function initSchema() {
       verification_score INTEGER NOT NULL DEFAULT 0,
       verified_by TEXT,
       verification_notes TEXT,
+      resident_reports_count INTEGER NOT NULL DEFAULT 1,
+      resident_confirmations INTEGER NOT NULL DEFAULT 0,
+      resident_disputes INTEGER NOT NULL DEFAULT 0,
+      resident_qa_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
       created_at TEXT NOT NULL,
       dispatched_at TEXT,
       completed_at TEXT,
@@ -132,6 +136,17 @@ export function initSchema() {
       FOREIGN KEY (work_order_id) REFERENCES work_orders(id)
     );
 
+    CREATE TABLE IF NOT EXISTS resident_feedback (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_order_id TEXT NOT NULL,
+      resident_name TEXT NOT NULL,
+      resident_phone TEXT,
+      feedback_type TEXT NOT NULL,
+      comment TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (work_order_id) REFERENCES work_orders(id)
+    );
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       work_order_id TEXT,
@@ -149,6 +164,7 @@ export function initSchema() {
 export function resetSchema() {
   db.exec(`
     PRAGMA foreign_keys = OFF;
+    DROP TABLE IF EXISTS resident_feedback;
     DROP TABLE IF EXISTS whatsapp_notifications;
     DROP TABLE IF EXISTS certificates;
     DROP TABLE IF EXISTS audit_logs;
@@ -177,10 +193,10 @@ export function logAudit({
   stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt);
 }
 
-// Auto-migrate seamlessly if an older v1 schema exists without the new columns
+// Auto-migrate if older schema lacks resident QA columns
 try {
   const cols = db.prepare('PRAGMA table_info(work_orders)').all().map((c) => c.name);
-  if (cols.length > 0 && !cols.includes('client_entity')) {
+  if (cols.length > 0 && !cols.includes('resident_reports_count')) {
     resetSchema();
   } else {
     initSchema();

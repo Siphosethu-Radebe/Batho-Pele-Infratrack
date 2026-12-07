@@ -651,6 +651,7 @@ export function seedDatabase({ forceReset = false } = {}) {
       before_photo_url, before_lat, before_lng, before_captured_at, before_distance_m, before_hash, before_capture_source,
       after_photo_url, after_lat, after_lng, after_captured_at, after_distance_m, after_hash, after_capture_source,
       repair_duration_min, fraud_flags, verification_score, verified_by, verification_notes,
+      resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status,
       created_at, dispatched_at, completed_at, verified_at
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
@@ -659,11 +660,28 @@ export function seedDatabase({ forceReset = false } = {}) {
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
       ?, ?, ?, ?
     )
   `);
 
+  const residentSeeds = {
+    'WO-2026-1001': { reports: 14, confirms: 6, disputes: 0, qa: 'CONFIRMED' },
+    'WO-2026-1002': { reports: 23, confirms: 9, disputes: 0, qa: 'CONFIRMED' },
+    'WO-2026-1003': { reports: 11, confirms: 5, disputes: 0, qa: 'CONFIRMED' },
+    'WO-2026-1004': { reports: 19, confirms: 0, disputes: 4, qa: 'DISPUTED' },
+    'WO-2026-1005': { reports: 8, confirms: 0, disputes: 2, qa: 'DISPUTED' },
+    'WO-2026-1006': { reports: 16, confirms: 3, disputes: 0, qa: 'CONFIRMED' },
+    'WO-2026-1007': { reports: 9, confirms: 2, disputes: 0, qa: 'CONFIRMED' },
+    'WO-2026-1008': { reports: 7, confirms: 0, disputes: 0, qa: 'UNVERIFIED' },
+    'WO-2026-1009': { reports: 12, confirms: 0, disputes: 0, qa: 'UNVERIFIED' },
+    'WO-2026-1010': { reports: 15, confirms: 0, disputes: 0, qa: 'UNVERIFIED' },
+    'WO-2026-1011': { reports: 6, confirms: 0, disputes: 0, qa: 'UNVERIFIED' },
+    'WO-2026-1012': { reports: 18, confirms: 0, disputes: 0, qa: 'UNVERIFIED' },
+  };
+
   for (const wo of rawOrders) {
+    const rSeed = residentSeeds[wo.id] || { reports: 1, confirms: 0, disputes: 0, qa: 'UNVERIFIED' };
     insertWO.run(
       wo.id, wo.client_entity, wo.category, wo.department, wo.title, wo.description, wo.ward_number, wo.suburb, wo.street_address, wo.lat, wo.lng,
       wo.priority, wo.status, wo.assigned_crew_id, wo.sla_hours, wo.reported_by, wo.estimated_cost_zar, wo.claimed_cost_zar,
@@ -671,8 +689,24 @@ export function seedDatabase({ forceReset = false } = {}) {
       wo.before_photo_url, wo.before_lat, wo.before_lng, wo.before_captured_at, wo.before_distance_m, wo.before_hash, wo.before_capture_source,
       wo.after_photo_url, wo.after_lat, wo.after_lng, wo.after_captured_at, wo.after_distance_m, wo.after_hash, wo.after_capture_source,
       wo.repair_duration_min, '[]', 0, wo.verified_by, wo.verification_notes,
+      rSeed.reports, rSeed.confirms, rSeed.disputes, rSeed.qa,
       wo.created_at, wo.dispatched_at, wo.completed_at, wo.verified_at
     );
+  }
+
+  // Seed authentic Resident Crowd-QA feedback entries
+  const insertFeedback = db.prepare(`
+    INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const feedbackSeeds = [
+    ['WO-2026-1001', 'Lindiwe Khumalo (Meyerton Commuter)', '+27829011234', 'CONFIRM_FIXED', 'Drove over R59 on-ramp this morning — smooth tar patch, properly compacted!', hoursAgo(20)],
+    ['WO-2026-1002', 'Johan Pretorius (Ward 5 Resident)', '+27834556789', 'CONFIRM_FIXED', 'Water pressure is fully restored on Frikkie Meyer Blvd and leak is completely dry.', hoursAgo(14)],
+    ['WO-2026-1004', 'Tshepo Mthembu (Sharpeville Resident)', '+27728819044', 'DISPUTE_QUALITY', 'No contractor ever repaired Zwane St! The potholes are still huge and damaging taxis.', hoursAgo(5)],
+    ['WO-2026-1006', 'Nomvula Sithole (Vereeniging Shop Owner)', '+27791124567', 'CONFIRM_FIXED', 'Saw the crew finish outside the taxi rank — clean job, cars passing smoothly.', hoursAgo(1)],
+  ];
+  for (const fb of feedbackSeeds) {
+    insertFeedback.run(...fb);
   }
 
   // Evaluate every work order through the genuine 20m / min-duration / SHA-256 fraud engine

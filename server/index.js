@@ -223,7 +223,327 @@ app.get('/api/work-orders/:id', (req, res) => {
     .prepare('SELECT * FROM whatsapp_notifications WHERE work_order_id = ? ORDER BY sent_at DESC')
     .all(req.params.id);
 
-  res.json({ work_order: order, audit_logs: logs, certificate, whatsapp_notifications: whatsapp });
+  const residentFeedback = db
+    .prepare('SELECT * FROM resident_feedback WHERE work_order_id = ? ORDER BY created_at DESC')
+    .all(req.params.id);
+
+  res.json({
+    work_order: order,
+    audit_logs: logs,
+    certificate,
+    whatsapp_notifications: whatsapp,
+    resident_feedback: residentFeedback,
+  });
+});
+
+// =========================================================================
+// PUBLIC RESIDENT PORTAL & CROWD-QA VERIFICATION APIs
+// (Redacts sensitive contractor pricing, CSD numbers & internal audit flags)
+// =========================================================================
+app.get('/api/public/feed', (req, res) => {
+  const { ward, q } = req.query;
+  const wards = db
+    .prepare('SELECT ward_number, name, region, councillor_name, lat, lng FROM wards ORDER BY ward_number ASC')
+    .all();
+
+  let orders = getAllEnrichedWorkOrders().map((o) => ({
+    id: o.id,
+    client_entity: o.client_entity,
+    category: o.category,
+    title: o.title,
+    description: o.description,
+    ward_number: o.ward_number,
+    ward_name: o.ward_name,
+    suburb: o.suburb,
+    street_address: o.street_address,
+    lat: o.lat,
+    lng: o.lng,
+    priority: o.priority,
+    // Public-safe status (hide internal SIU fraud flags from public board while showing "Under Quality Audit")
+    public_status:
+      o.status === 'VERIFIED'
+        ? 'FIXED_VERIFIED'
+        : o.status === 'PENDING_VERIFICATION'
+        ? 'FIXED_AWAITING_QA'
+        : o.status === 'FLAGGED_FRAUD' || o.status === 'REJECTED'
+        ? 'UNDER_QUALITY_AUDIT'
+        : o.status === 'IN_PROGRESS'
+        ? 'CREW_ON_SITE'
+        : o.status === 'DISPATCHED'
+        ? 'CREW_DISPATCHED'
+        : 'REPORTED',
+    before_photo_url: o.before_photo_url,
+    after_photo_url: o.after_photo_url,
+    before_distance_m: o.before_distance_m,
+    after_distance_m: o.after_distance_m,
+    repair_duration_min: o.repair_duration_min,
+    certificate_number: o.certificate_number,
+    resident_reports_count: o.resident_reports_count || 1,
+    resident_confirmations: o.resident_confirmations || 0,
+    resident_disputes: o.resident_disputes || 0,
+    resident_qa_status: o.resident_qa_status || 'UNVERIFIED',
+    created_at: o.created_at,
+    completed_at: o.completed_at,
+    verified_at: o.verified_at,
+  }));
+
+  if (ward && ward !== 'ALL') {
+    orders = orders.filter((o) => String(o.ward_number) === String(ward));
+  }
+  if (q && String(q).trim()) {
+    const term = String(q).trim().toLowerCase();
+    orders = orders.filter((o) =>
+      [o.id, o.title, o.street_address, o.suburb, o.ward_name]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term))
+    );
+  }
+
+  const recentFeedback = db
+    .prepare('SELECT * FROM resident_feedback ORDER BY created_at DESC LIMIT 20')
+    .all();
+
+  const stats = {
+    total_verified_fixes: orders.filter((o) => o.public_status === 'FIXED_VERIFIED').length,
+    total_residents_engaged: orders.reduce((s, o) => s + (o.resident_reports_count || 1), 0),
+    total_crowd_confirmations: orders.reduce((s, o) => s + (o.resident_confirmations || 0), 0),
+    active_repairs: orders.filter((o) => ['REPORTED', 'CREW_DISPATCHED', 'CREW_ON_SITE'].includes(o.public_status)).length,
+  };
+
+  res.json({ wards, items: orders, recent_feedback: recentFeedback, stats });
+});
+
+// Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge
+app.post('/api/public/report', (req, res) => {
+  const {
+    category,
+    ward_number,
+    street_address,
+    description = '',
+    resident_name = 'Community Resident',
+    resident_phone = '',
+    lat,
+    lng,
+  } = req.body || {};
+
+  if (!category || !DEPARTMENT_BY_CATEGORY[category]) {
+    return res.status(400).json({ error: 'Please select Pothole, Water Leak, or Streetlight.' });
+  }
+  if (!ward_number || !street_address) {
+    return res.status(400).json({ error: 'Ward and street address are required.' });
+  }
+
+  const ward = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(Number(ward_number));
+  if (!ward) return res.status(400).json({ error: `Ward ${ward_number} not found.` });
+
+  const reportLat = Number.isFinite(Number(lat)) ? Number(lat) : ward.lat;
+  const reportLng = Number.isFinite(Number(lng)) ? Number(lng) : ward.lng;
+  const now = new Date().toISOString();
+
+  // Check for existing active fault of same category within 50 meters (Smart Deduplication!)
+  const activeCandidates = db
+    .prepare("SELECT * FROM work_orders WHERE category = ? AND status NOT IN ('VERIFIED')")
+    .all(category);
+
+  let matchedOrder = null;
+  let matchedDist = null;
+  for (const cand of activeCandidates) {
+    const dist = haversineMeters(cand.lat, cand.lng, reportLat, reportLng);
+    if (dist !== null && dist <= 50) {
+      matchedOrder = cand;
+      matchedDist = dist;
+      break;
+    }
+  }
+
+  if (matchedOrder) {
+    const newCount = (matchedOrder.resident_reports_count || 1) + 1;
+    const escalatedPriority = newCount >= 5 ? 'CRITICAL' : matchedOrder.priority;
+
+    db.prepare('UPDATE work_orders SET resident_reports_count = ?, priority = ? WHERE id = ?')
+      .run(newCount, escalatedPriority, matchedOrder.id);
+
+    db.prepare(`
+      INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
+      VALUES (?, ?, ?, 'REPORT', ?, ?)
+    `).run(
+      matchedOrder.id,
+      resident_name.trim(),
+      resident_phone.trim(),
+      description.trim() || `Merged duplicate report (${matchedDist}m from existing pin).`,
+      now
+    );
+
+    logAudit({
+      workOrderId: matchedOrder.id,
+      actor: resident_name.trim(),
+      actorRole: 'Resident Portal (50m Auto-Merge)',
+      action: 'RESIDENT_DUPLICATE_MERGED',
+      severity: 'INFO',
+      details: `Merged resident report (${matchedDist}m away) into ${matchedOrder.id}. Total affected residents: ${newCount}. Priority: ${escalatedPriority}.`,
+    });
+
+    const updated = getAllEnrichedWorkOrders().find((o) => o.id === matchedOrder.id);
+    return res.json({
+      merged: true,
+      distance_m: matchedDist,
+      work_order: updated,
+      message: `Duplicate prevented! Your report was ${matchedDist}m from existing ticket ${matchedOrder.id} and merged automatically (${newCount} residents now tracked for WhatsApp completion updates).`,
+    });
+  }
+
+  // No nearby duplicate -> create new prioritized Work Order
+  const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
+  const id = `WO-2026-${seq}`;
+  const defaultTitle =
+    category === 'POTHOLE'
+      ? `Resident Reported Pothole — ${street_address.trim()}`
+      : category === 'WATER_LEAK'
+      ? `Resident Reported Water Leak — ${street_address.trim()}`
+      : `Resident Reported Streetlight Outage — ${street_address.trim()}`;
+
+  const clientEntity =
+    category === 'WATER_LEAK'
+      ? 'Rand Water Subcontractor Ops'
+      : category === 'STREETLIGHT'
+      ? 'Eskom Distribution Subcontractors'
+      : 'Emfuleni Local Municipality';
+
+  db.prepare(`
+    INSERT INTO work_orders (
+      id, client_entity, category, department, title, description, ward_number, suburb, street_address,
+      lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
+      estimated_cost_zar, claimed_cost_zar, invoice_status, fraud_flags, verification_score,
+      resident_reports_count, resident_confirmations, resident_disputes, resident_qa_status,
+      created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH', 'REPORTED', NULL, 24, ?, 18000, 0, 'UNBILLED', '[]', 60, 1, 0, 0, 'UNVERIFIED', ?)
+  `).run(
+    id,
+    clientEntity,
+    category,
+    DEPARTMENT_BY_CATEGORY[category],
+    defaultTitle,
+    description.trim() || `Logged via Resident Zero-Download Portal by ${resident_name.trim()}.`,
+    Number(ward_number),
+    ward.name,
+    street_address.trim(),
+    reportLat,
+    reportLng,
+    `${resident_name.trim()} (Resident Portal)`,
+    now
+  );
+
+  db.prepare(`
+    INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
+    VALUES (?, ?, ?, 'REPORT', ?, ?)
+  `).run(id, resident_name.trim(), resident_phone.trim(), description.trim() || 'Initial resident report logged.', now);
+
+  logAudit({
+    workOrderId: id,
+    actor: resident_name.trim(),
+    actorRole: 'Resident Portal',
+    action: 'RESIDENT_FAULT_LOGGED',
+    severity: 'INFO',
+    details: `New ${category} ticket ${id} logged by resident at ${street_address} (Ward ${ward_number}).`,
+  });
+
+  const created = getAllEnrichedWorkOrders().find((o) => o.id === id);
+  res.status(201).json({
+    merged: false,
+    work_order: created,
+    message: `Ticket ${id} created for Ward ${ward_number}! You will receive a verified Before & After WhatsApp update when fixed.`,
+  });
+});
+
+// Resident Crowd-QA Verification (Confirm Fixed OR Dispute Poor Workmanship -> Holds Contractor Payout!)
+app.post('/api/public/work-orders/:id/verify-resident', (req, res) => {
+  const { verdict, resident_name = 'Ward Resident', resident_phone = '', comment = '' } = req.body || {};
+  const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const normalized = String(verdict || '').toUpperCase();
+  if (!['CONFIRM_FIXED', 'DISPUTE_QUALITY'].includes(normalized)) {
+    return res.status(400).json({ error: 'verdict must be CONFIRM_FIXED or DISPUTE_QUALITY' });
+  }
+
+  const now = new Date().toISOString();
+  let flags = [];
+  try {
+    flags = JSON.parse(wo.fraud_flags || '[]');
+  } catch {
+    flags = [];
+  }
+
+  if (normalized === 'CONFIRM_FIXED') {
+    const nextConf = (wo.resident_confirmations || 0) + 1;
+    const nextQa = (wo.resident_disputes || 0) > 0 ? 'DISPUTED' : 'CONFIRMED';
+
+    db.prepare('UPDATE work_orders SET resident_confirmations = ?, resident_qa_status = ? WHERE id = ?')
+      .run(nextConf, nextQa, wo.id);
+
+    if (wo.assigned_crew_id) {
+      db.prepare('UPDATE crews SET trust_score = MIN(100, trust_score + 1) WHERE id = ?').run(wo.assigned_crew_id);
+    }
+
+    db.prepare(`
+      INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
+      VALUES (?, ?, ?, 'CONFIRM_FIXED', ?, ?)
+    `).run(wo.id, resident_name.trim(), resident_phone.trim(), comment.trim() || 'Resident confirmed repair quality on site.', now);
+
+    logAudit({
+      workOrderId: wo.id,
+      crewId: wo.assigned_crew_id,
+      actor: resident_name.trim(),
+      actorRole: 'Resident Crowd-QA',
+      action: 'RESIDENT_CONFIRMED_REPAIR',
+      severity: 'SUCCESS',
+      details: `Resident eye-witness confirmed ${wo.id} is properly fixed (${nextConf} total confirmations). ${comment}`.trim(),
+    });
+  } else {
+    const nextDisp = (wo.resident_disputes || 0) + 1;
+
+    if (!flags.some((f) => f.code === 'RESIDENT_QUALITY_DISPUTE')) {
+      flags.push({
+        code: 'RESIDENT_QUALITY_DISPUTE',
+        severity: 'HIGH',
+        title: 'Resident Eye-Witness Disputed Repair Quality',
+        detail: `${resident_name.trim()}: "${comment.trim() || 'Reported repair still broken or substandard workmanship.'}" — Invoice held for PMU re-inspection before 30-day payout.`,
+      });
+    }
+
+    // Automatically freeze pending/approved invoice payout pending PMU quality inspection!
+    const nextInvoiceStatus = wo.invoice_status === 'UNBILLED' ? 'UNBILLED' : 'BLOCKED_AUDIT';
+    const nextStatus = wo.status === 'PENDING_VERIFICATION' ? 'FLAGGED_FRAUD' : wo.status;
+
+    db.prepare(`
+      UPDATE work_orders
+      SET resident_disputes = ?, resident_qa_status = 'DISPUTED', fraud_flags = ?,
+          invoice_status = ?, status = ?, verification_score = MAX(15, verification_score - 25)
+      WHERE id = ?
+    `).run(nextDisp, JSON.stringify(flags), nextInvoiceStatus, nextStatus, wo.id);
+
+    if (wo.assigned_crew_id) {
+      db.prepare('UPDATE crews SET trust_score = MAX(10, trust_score - 10) WHERE id = ?').run(wo.assigned_crew_id);
+    }
+
+    db.prepare(`
+      INSERT INTO resident_feedback (work_order_id, resident_name, resident_phone, feedback_type, comment, created_at)
+      VALUES (?, ?, ?, 'DISPUTE_QUALITY', ?, ?)
+    `).run(wo.id, resident_name.trim(), resident_phone.trim(), comment.trim() || 'Repair still broken / poor workmanship.', now);
+
+    logAudit({
+      workOrderId: wo.id,
+      crewId: wo.assigned_crew_id,
+      actor: resident_name.trim(),
+      actorRole: 'Resident Crowd-QA Alert',
+      action: 'RESIDENT_DISPUTED_PAYOUT_HELD',
+      severity: 'CRITICAL',
+      details: `PAYOUT HELD BY RESIDENT QA: ${resident_name.trim()} disputed ${wo.id} (${nextDisp} dispute(s)). "${comment.trim() || 'Substandard repair'}"`,
+    });
+  }
+
+  const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  res.json({ work_order: updated });
 });
 
 app.post('/api/work-orders', (req, res) => {

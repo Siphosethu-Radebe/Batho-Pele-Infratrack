@@ -457,6 +457,19 @@ export default function ExecutiveDashboard({
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${cat.bgClass}`}>
                               {cat.short}
                             </span>
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                              👥 {wo.resident_reports_count || 1}
+                            </span>
+                            {wo.resident_disputes > 0 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                                👎 {wo.resident_disputes} Disputed
+                              </span>
+                            )}
+                            {wo.resident_disputes === 0 && wo.resident_confirmations > 0 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                                👍 {wo.resident_confirmations} QA
+                              </span>
+                            )}
                           </div>
                           <div className="font-semibold text-slate-900 line-clamp-1">{wo.title}</div>
                           <div className="text-[10px] font-bold text-emerald-700">{wo.client_entity}</div>

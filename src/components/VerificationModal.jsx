@@ -64,6 +64,7 @@ export default function VerificationModal({
   const wo = data?.work_order;
   const auditLogs = data?.audit_logs || [];
   const certificate = data?.certificate;
+  const residentFeedback = data?.resident_feedback || [];
 
   const handleDecision = async (decision) => {
     setSubmitting(true);
@@ -417,6 +418,51 @@ export default function VerificationModal({
                     </button>
                   </div>
                 </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Resident Crowd-QA & Eye-Witness Feedback ({residentFeedback.length})
+                  </h4>
+                  <div className="flex items-center gap-2 text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                      👥 {wo.resident_reports_count || 1} Residents Affected
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      👍 {wo.resident_confirmations || 0} Confirmed
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
+                      👎 {wo.resident_disputes || 0} Disputed
+                    </span>
+                  </div>
+                </div>
+                {residentFeedback.length === 0 ? (
+                  <p className="text-xs text-slate-500">No resident QA comments recorded yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {residentFeedback.map((fb) => (
+                      <div key={fb.id} className="flex items-start justify-between gap-3 text-xs py-2 border-b border-slate-100 last:border-b-0">
+                        <div>
+                          <span
+                            className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded mr-2 ${
+                              fb.feedback_type === 'DISPUTE_QUALITY'
+                                ? 'bg-red-100 text-red-800'
+                                : fb.feedback_type === 'CONFIRM_FIXED'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {fb.feedback_type}
+                          </span>
+                          <span className="font-semibold text-slate-800">{fb.resident_name}</span>
+                          <p className="text-slate-600 mt-0.5">{fb.comment}</p>
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400 shrink-0">{formatDateTime(fb.created_at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="bg-white rounded-xl border border-slate-200 p-4">

@@ -3,12 +3,14 @@ import {
   ShieldCheck,
   LayoutDashboard,
   Smartphone,
+  Users,
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
 import { api } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
 import FieldCrewMobile from './components/FieldCrewMobile.jsx';
+import ResidentPortal from './components/ResidentPortal.jsx';
 
 export default function App() {
   const [mode, setMode] = useState('DASHBOARD');
@@ -111,7 +113,20 @@ export default function App() {
             >
               <Smartphone className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Contractor Field PWA</span>
-              <span className="sm:hidden">Field PWA</span>
+              <span className="sm:hidden">Field</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('RESIDENT')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                mode === 'RESIDENT'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Resident Portal</span>
+              <span className="sm:hidden">Residents</span>
             </button>
           </div>
 
@@ -168,12 +183,14 @@ export default function App() {
             auditLogs={auditLogs}
             onRefresh={() => loadAll(false)}
           />
-        ) : (
+        ) : mode === 'FIELD' ? (
           <FieldCrewMobile
             workOrders={workOrders}
             crews={crews}
             onRefresh={() => loadAll(false)}
           />
+        ) : (
+          <ResidentPortal onGlobalRefresh={() => loadAll(false)} />
         )}
       </main>
 

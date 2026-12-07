@@ -47,6 +47,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getPublicFeed: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'ALL') qs.set(k, v);
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/public/feed${suffix}`);
+  },
+  reportResidentFault: (payload) =>
+    request('/public/report', { method: 'POST', body: JSON.stringify(payload) }),
+  submitResidentVerdict: (id, payload) =>
+    request(`/public/work-orders/${id}/verify-resident`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   getCrews: () => request('/crews'),
   getAuditLogs: (limit = 60) => request(`/audit-logs?limit=${limit}`),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
