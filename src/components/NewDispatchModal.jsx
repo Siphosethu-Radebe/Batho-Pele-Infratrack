@@ -49,8 +49,8 @@ export default function NewDispatchModal({ open, onClose, wards = [], crews = []
 
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-xl rounded-[3px] shadow-2xl border-2 border-[#0D6E6E] overflow-hidden">
-        <div className="px-5 py-4 bg-[#0D6E6E] text-white border-b-4 border-[#0D6E6E] flex items-center justify-between">
+      <div className="bg-white w-full max-w-xl rounded-[3px] shadow-2xl border-2 border-[#F26522] overflow-hidden">
+        <div className="px-5 py-4 bg-[#F26522] text-white border-b-4 border-[#F26522] flex items-center justify-between">
           <div>
             <h3 className="text-base font-bold">Dispatch External Contractor Job Card</h3>
             <p className="text-xs text-slate-300">

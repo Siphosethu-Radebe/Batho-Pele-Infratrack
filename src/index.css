@@ -1,28 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --civic-charcoal: #141414;
-  --civic-charcoal-soft: #26292E;
-  --civic-teal: #0D6E6E;
-  --civic-teal-dark: #095252;
-  --civic-teal-bright: #14B8A6;
-  --civic-teal-soft: #EBF6F6;
-  --civic-canvas: #F6F7F8;
-  --civic-border: #D9DDE2;
-  --civic-ink: #141414;
-  --civic-muted: #525866;
-  --civic-crimson: #C81E1E;
+  --sanral-orange: #F26522;
+  --sanral-orange-dark: #D45012;
+  --sanral-orange-soft: #FFF3EC;
+  --sanral-asphalt: #1A1F2B;
+  --sanral-asphalt-soft: #2B3242;
+  --sanral-green: #007A4D;
+  --sanral-canvas: #F4F6F8;
+  --sanral-border: #D8DFE6;
+  --sanral-ink: #1A1F2B;
+  --sanral-muted: #525D6E;
+  --sanral-crimson: #C81E1E;
 }
 
 @layer base {
   body {
     font-family: 'Open Sans', Arial, Helvetica, sans-serif;
-    background-color: var(--civic-canvas);
-    color: var(--civic-ink);
+    background-color: var(--sanral-canvas);
+    color: var(--sanral-ink);
   }
 
   .font-gov-serif {
-    font-family: 'Merriweather', Georgia, 'Times New Roman', serif;
+    font-family: 'Montserrat', 'Open Sans', sans-serif;
   }
 
   code, pre, .font-mono {
@@ -30,29 +30,25 @@
   }
 }
 
-/* Subtle Official SA National Flag Accent Ribbon */
+/* SANRAL Orange + Asphalt + SA Green Ribbon */
 .sa-flag-ribbon {
   height: 4px;
   background: linear-gradient(
     90deg,
-    #007749 0%,
-    #007749 34%,
-    #FFB81C 34%,
-    #FFB81C 45%,
-    #141414 45%,
-    #141414 55%,
-    #DE3831 55%,
-    #DE3831 78%,
-    #002395 78%,
-    #002395 100%
+    #F26522 0%,
+    #F26522 52%,
+    #1A1F2B 52%,
+    #1A1F2B 74%,
+    #007A4D 74%,
+    #007A4D 100%
   );
 }
 
-/* Crisp Architectural Civic Geometry */
+/* Crisp Modern SANRAL SOC Geometry */
 .gov-portal-shell .rounded-2xl,
 .gov-portal-shell .rounded-xl,
 .gov-portal-shell .rounded-lg {
-  border-radius: 3px !important;
+  border-radius: 4px !important;
 }
 
 .gov-portal-shell .rounded-full:not(.keep-circle) {
@@ -65,9 +61,9 @@
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 3px !important;
-  border: 1px solid #C7CDD6 !important;
-  box-shadow: 0 8px 20px rgba(20, 20, 20, 0.14) !important;
+  border-radius: 4px !important;
+  border: 1px solid #C5CFD9 !important;
+  box-shadow: 0 8px 20px rgba(26, 31, 43, 0.15) !important;
   padding: 0 !important;
 }
 
@@ -86,7 +82,7 @@
   animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
-/* Smooth Live Civic Telemetry Ticker */
+/* Smooth Live Telemetry Ticker */
 @keyframes gov-marquee {
   0% { transform: translateX(0%); }
   100% { transform: translateX(-50%); }
@@ -102,18 +98,17 @@
   animation-play-state: paused;
 }
 
-/* 3D Architectural Hover Depth with Subtle Teal Light Sweep */
+/* Crisp Interactive Depth Cards with SANRAL Orange Hover Highlight */
 .gov-3d-card {
   position: relative;
   overflow: hidden;
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms ease, border-color 240ms ease;
-  transform-style: preserve-3d;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms ease, border-color 220ms ease;
 }
 
 .gov-3d-card:hover {
-  transform: translateY(-4px) perspective(800px) rotateX(2deg);
-  box-shadow: 0 14px 28px -10px rgba(13, 110, 110, 0.18);
-  border-color: #0D6E6E;
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px -10px rgba(242, 101, 34, 0.22);
+  border-color: #F26522;
 }
 
 .gov-3d-card::after {
@@ -123,7 +118,7 @@
   left: -130%;
   width: 65%;
   height: 100%;
-  background: linear-gradient(110deg, transparent 20%, rgba(20, 184, 166, 0.12) 50%, transparent 80%);
+  background: linear-gradient(110deg, transparent 20%, rgba(242, 101, 34, 0.1) 50%, transparent 80%);
   transition: left 620ms ease;
   pointer-events: none;
 }
@@ -132,22 +127,13 @@
   left: 145%;
 }
 
-@keyframes crest-float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-3px); }
-}
-
-.gov-crest-live {
-  animation: crest-float 4.2s ease-in-out infinite;
-}
-
 @keyframes gov-fade-up {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .gov-fade-in {
-  animation: gov-fade-up 380ms ease-out both;
+  animation: gov-fade-up 340ms ease-out both;
 }
 
 @media print {

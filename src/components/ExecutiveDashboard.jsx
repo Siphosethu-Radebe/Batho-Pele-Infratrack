@@ -37,7 +37,6 @@ import CertificateModal from './CertificateModal.jsx';
 import WhatsAppCardModal from './WhatsAppCardModal.jsx';
 import IntegrationsConsole from './IntegrationsConsole.jsx';
 import MayCoBriefModal from './MayCoBriefModal.jsx';
-import DigitalTwin3D from './DigitalTwin3D.jsx';
 import AnimatedCounter from './AnimatedCounter.jsx';
 
 export default function ExecutiveDashboard({
@@ -111,9 +110,9 @@ export default function ExecutiveDashboard({
   return (
     <div className="space-y-5">
       {/* Official gov.za Section Heading & Actions */}
-      <div className="border-b-2 border-[#0D6E6E] pb-3.5 flex flex-col md:flex-row md:items-end justify-between gap-3">
+      <div className="border-b-2 border-[#F26522] pb-3.5 flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#0D6E6E]">
+          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#F26522]">
             Municipal &amp; SOE Contractor Proof-of-Work Register
           </h1>
           <p className="text-xs text-[#444444] mt-1">
@@ -125,7 +124,7 @@ export default function ExecutiveDashboard({
           <button
             type="button"
             onClick={() => setMayCoBriefOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F6F7F8] hover:bg-[#EBF6F6] text-[#141414] border border-[#0D6E6E] text-xs font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F4F6F8] hover:bg-[#FFF3EC] text-[#1A1F2B] border border-[#F26522] text-xs font-bold transition cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             Print MayCo Brief
@@ -133,7 +132,7 @@ export default function ExecutiveDashboard({
           <a
             href="/api/certificates/export-batch"
             download
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F6F7F8] hover:bg-[#EBF6F6] text-[#0D6E6E] border border-[#0D6E6E] text-xs font-bold transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F4F6F8] hover:bg-[#FFF3EC] text-[#F26522] border border-[#F26522] text-xs font-bold transition"
           >
             <Award className="w-3.5 h-3.5" />
             mSCOA Payout CSV
@@ -143,7 +142,7 @@ export default function ExecutiveDashboard({
             disabled={!canDispatch}
             title={!canDispatch ? `Role "${activeRole?.title}" is segregated from dispatching (MFMA Sec. 65)` : 'Dispatch contractor'}
             onClick={() => setDispatchModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#0D6E6E] hover:bg-[#095252] disabled:opacity-45 text-white text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#F26522] hover:bg-[#D45012] disabled:opacity-45 text-white text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
             Dispatch Contractor
@@ -152,7 +151,7 @@ export default function ExecutiveDashboard({
       </div>
 
       {/* Client Entity Scope Filter */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#D9DDE2] rounded-[3px] px-3 py-2">
+      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#D8DFE6] rounded-[3px] px-3 py-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[#525866] mr-1">
           Organ of State:
         </span>
@@ -163,8 +162,8 @@ export default function ExecutiveDashboard({
             onClick={() => setClientEntityFilter(ent)}
             className={`px-2.5 py-1 rounded-[2px] text-xs font-bold transition cursor-pointer border ${
               clientEntityFilter === ent
-                ? 'bg-[#0D6E6E] text-white border-[#0D6E6E]'
-                : 'bg-[#F6F7F8] text-[#374151] hover:bg-[#EBF6F6] border-[#D9DDE2]'
+                ? 'bg-[#F26522] text-white border-[#F26522]'
+                : 'bg-[#F4F6F8] text-[#374151] hover:bg-[#FFF3EC] border-[#D8DFE6]'
             }`}
           >
             {ent === 'ALL' ? 'All District & SOE Works' : ent}
@@ -172,27 +171,16 @@ export default function ExecutiveDashboard({
         ))}
       </div>
 
-      {/* Interactive 3D / 4D South African Municipal Infrastructure Digital Twin */}
-      <DigitalTwin3D
-        workOrders={entityScopedOrders}
-        crews={crews}
-        summary={summary}
-        onSelectWorkOrder={(wo) => {
-          setSelectedOrder(wo);
-          setVerifyModalOrderId(wo.id);
-        }}
-      />
-
-      {/* 4 Animated 3D Government KPI Cards */}
+      {/* 4 Animated SANRAL KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 gov-fade-in">
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#C81E1E] border border-[#D9DDE2] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#C81E1E] border border-[#D8DFE6] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#C81E1E]">
               Ghost-Billing Blocked
             </span>
             <ShieldAlert className="w-4 h-4 text-[#C81E1E]" />
           </div>
-          <div className="mt-2 font-mono text-2xl font-extrabold text-[#141414]">
+          <div className="mt-2 font-mono text-2xl font-extrabold text-[#1A1F2B]">
             <AnimatedCounter value={kpis.blocked_fraud_zar || 0} prefix="R " />
           </div>
           <p className="text-xs text-[#525866] mt-1">
@@ -200,15 +188,15 @@ export default function ExecutiveDashboard({
           </p>
         </div>
 
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#0D6E6E] border border-[#D9DDE2] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#F26522] border border-[#D8DFE6] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D6E6E]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#F26522]">
               Certified Net Payable (90%)
             </span>
-            <Award className="w-4 h-4 text-[#0D6E6E]" />
+            <Award className="w-4 h-4 text-[#F26522]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-[#141414]">
+            <span className="font-mono text-2xl font-extrabold text-[#1A1F2B]">
               <AnimatedCounter value={certifiedNetPayableZar} prefix="R " />
             </span>
           </div>
@@ -217,18 +205,18 @@ export default function ExecutiveDashboard({
           </p>
         </div>
 
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#0D6E6E] border border-[#D9DDE2] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#F26522] border border-[#D8DFE6] p-4">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D6E6E]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#F26522]">
               Invoices Held Pending Proof
             </span>
-            <ClipboardCheck className="w-4 h-4 text-[#0D6E6E]" />
+            <ClipboardCheck className="w-4 h-4 text-[#F26522]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-[#141414]">
+            <span className="font-mono text-2xl font-extrabold text-[#1A1F2B]">
               <AnimatedCounter value={kpis.pending_verification_count || 0} suffix=" Jobs" />
             </span>
-            <span className="text-xs font-mono font-bold text-[#0D6E6E]">
+            <span className="text-xs font-mono font-bold text-[#F26522]">
               ({formatZar(kpis.held_pending_zar)})
             </span>
           </div>
@@ -237,18 +225,18 @@ export default function ExecutiveDashboard({
           </p>
         </div>
 
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#141414] border border-[#D9DDE2] p-4">
+        <div className="gov-3d-card bg-white border-t-4 border-t-[#1A1F2B] border border-[#D8DFE6] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#374151]">
               Ward Councillor WhatsApp
             </span>
-            <MessageCircle className="w-4 h-4 text-[#0D6E6E]" />
+            <MessageCircle className="w-4 h-4 text-[#F26522]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-[#141414]">
+            <span className="font-mono text-2xl font-extrabold text-[#1A1F2B]">
               <AnimatedCounter value={kpis.whatsapp_cards_sent_count || 0} suffix=" Sent" />
             </span>
-            <span className="text-xs font-bold text-[#0D6E6E]">
+            <span className="text-xs font-bold text-[#F26522]">
               <AnimatedCounter value={kpis.sla_compliance_pct ?? 100} suffix="% SLA" />
             </span>
           </div>
@@ -259,7 +247,7 @@ export default function ExecutiveDashboard({
       </div>
 
       {/* Sub-navigation Tabs (Formal gov.za flat tabs) */}
-      <div className="bg-white border border-[#D9DDE2] rounded-[3px] px-2 flex items-center gap-1 overflow-x-auto">
+      <div className="bg-white border border-[#D8DFE6] rounded-[3px] px-2 flex items-center gap-1 overflow-x-auto">
         {[
           { id: 'COMMAND', label: 'Live Map & Work Orders', icon: MapPin },
           { id: 'CERTIFICATES', label: `MFMA Certificates & 10% Retention (${certificates.length})`, icon: Award },
@@ -278,8 +266,8 @@ export default function ExecutiveDashboard({
               onClick={() => setSubTab(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-3 text-xs font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'border-[#0D6E6E] text-[#0D6E6E] bg-[#EBF6F6]/60'
-                  : 'border-transparent text-[#525866] hover:text-[#141414] hover:bg-[#F6F7F8]'
+                  ? 'border-[#F26522] text-[#F26522] bg-[#FFF3EC]/60'
+                  : 'border-transparent text-[#525866] hover:text-[#1A1F2B] hover:bg-[#F4F6F8]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -443,9 +431,9 @@ export default function ExecutiveDashboard({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse border border-[#D9DDE2]">
+              <table className="w-full text-left border-collapse border border-[#D8DFE6]">
                 <thead>
-                  <tr className="bg-[#141414] text-white border-b-2 border-[#0D6E6E] text-[11px] font-bold uppercase tracking-wider">
+                  <tr className="bg-[#1A1F2B] text-white border-b-2 border-[#F26522] text-[11px] font-bold uppercase tracking-wider">
                     <th className="py-2.5 px-4">Job Card &amp; Case #</th>
                     <th className="py-2.5 px-3">Ward &amp; Corridor</th>
                     <th className="py-2.5 px-3">Subcontractor / CSD</th>
@@ -491,7 +479,7 @@ export default function ExecutiveDashboard({
                             )}
                           </div>
                           <div className="font-semibold text-slate-900 line-clamp-1">{wo.title}</div>
-                          <div className="text-[10px] font-bold text-[#0D6E6E]">
+                          <div className="text-[10px] font-bold text-[#F26522]">
                             {wo.client_entity} {wo.case_number ? `• Case: ${wo.case_number}` : ''}
                           </div>
                         </td>
@@ -578,7 +566,7 @@ export default function ExecutiveDashboard({
                               e.stopPropagation();
                               setVerifyModalOrderId(wo.id);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0D6E6E] hover:bg-[#141414] text-white text-[11px] font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F26522] hover:bg-[#1A1F2B] text-white text-[11px] font-bold cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             Inspect
@@ -597,13 +585,13 @@ export default function ExecutiveDashboard({
       {/* TAB 2: AUTOMATED INVOICE GATEKEEPING & COMPLETION CERTIFICATES */}
       {subTab === 'CERTIFICATES' && (
         <div className="space-y-4">
-          <div className="bg-white border-l-4 border-l-[#0D6E6E] border border-[#D9DDE2] rounded-[3px] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-white border-l-4 border-l-[#F26522] border border-[#D8DFE6] rounded-[3px] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-[#0D6E6E] text-xs font-extrabold uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-[#F26522] text-xs font-extrabold uppercase tracking-wider">
                 <Lock className="w-4 h-4" />
                 <span>MFMA Section 65 • Automated Finance & mSCOA Payout Gate</span>
               </div>
-              <h2 className="font-gov-serif text-lg font-black text-[#141414] mt-1">
+              <h2 className="font-gov-serif text-lg font-black text-[#1A1F2B] mt-1">
                 Verified Completion Certificates & 10% Defects Retention Batch
               </h2>
               <p className="text-xs text-[#525866] mt-1 max-w-2xl">
@@ -611,15 +599,15 @@ export default function ExecutiveDashboard({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="bg-[#F6F7F8] border border-[#D9DDE2] rounded-[3px] px-4 py-2 text-right">
+              <div className="bg-[#F4F6F8] border border-[#D8DFE6] rounded-[3px] px-4 py-2 text-right">
                 <div className="text-[10px] uppercase text-[#525866] font-bold">Net EFT Payable (90%)</div>
-                <div className="font-mono text-lg font-black text-[#0D6E6E]">{formatZar(certifiedNetPayableZar)}</div>
-                <div className="text-[10px] font-mono text-[#0D6E6E]">Retention Held: {formatZar(certifiedRetentionZar)}</div>
+                <div className="font-mono text-lg font-black text-[#F26522]">{formatZar(certifiedNetPayableZar)}</div>
+                <div className="text-[10px] font-mono text-[#F26522]">Retention Held: {formatZar(certifiedRetentionZar)}</div>
               </div>
               <a
                 href="/api/certificates/export-batch"
                 download
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-[2px] bg-[#0D6E6E] hover:bg-[#095252] text-white text-xs font-extrabold"
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-[2px] bg-[#F26522] hover:bg-[#D45012] text-white text-xs font-extrabold"
               >
                 <Download className="w-4 h-4" />
                 Export mSCOA Payout CSV
@@ -664,7 +652,7 @@ export default function ExecutiveDashboard({
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-500">10% Retention / Net EFT</span>
-                        <span className="font-mono font-bold text-[#0D6E6E]">
+                        <span className="font-mono font-bold text-[#F26522]">
                           -{formatZar(cert.retention_held_zar)} → {formatZar(cert.net_payable_zar || cert.verified_amount_zar)}
                         </span>
                       </div>
@@ -705,7 +693,7 @@ export default function ExecutiveDashboard({
       {/* TAB 3: WARD COUNCILLOR WHATSAPP PROOF FEED */}
       {subTab === 'WHATSAPP' && (
         <div className="space-y-4">
-          <div className="bg-[#141414] text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[#1A1F2B] text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 text-[#25D366] text-xs font-extrabold uppercase tracking-wider">
                 <MessageCircle className="w-4 h-4" />
@@ -814,9 +802,9 @@ export default function ExecutiveDashboard({
               </a>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs border border-[#D9DDE2]">
+              <table className="w-full text-left border-collapse text-xs border border-[#D8DFE6]">
                 <thead>
-                  <tr className="bg-[#141414] text-white border-b-2 border-[#0D6E6E] text-[11px] font-bold uppercase">
+                  <tr className="bg-[#1A1F2B] text-white border-b-2 border-[#F26522] text-[11px] font-bold uppercase">
                     <th className="py-2.5 px-4">Ward &amp; Municipality</th>
                     <th className="py-2.5 px-3">Ward Councillor (WhatsApp)</th>
                     <th className="py-2.5 px-3 text-center">Open</th>
@@ -890,7 +878,7 @@ export default function ExecutiveDashboard({
                         className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-[2px] ${
                           crew.csd_tax_status === 'NON_COMPLIANT'
                             ? 'bg-[#FEF2F2] text-[#C81E1E] border border-[#FECACA]'
-                            : 'bg-[#EBF6F6] text-[#0D6E6E] border border-[#B2DFDB]'
+                            : 'bg-[#FFF3EC] text-[#F26522] border border-[#FBC9B0]'
                         }`}
                       >
                         {crew.csd_tax_status === 'NON_COMPLIANT' ? 'NON-COMPLIANT (BLOCKED)' : 'TAX COMPLIANT ✓'}
@@ -916,7 +904,7 @@ export default function ExecutiveDashboard({
                   </div>
                   <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${crew.trust_score >= 85 ? 'bg-[#0D6E6E]' : 'bg-[#C81E1E]'}`}
+                      className={`h-full rounded-full ${crew.trust_score >= 85 ? 'bg-[#F26522]' : 'bg-[#C81E1E]'}`}
                       style={{ width: `${crew.trust_score}%` }}
                     />
                   </div>
@@ -933,7 +921,7 @@ export default function ExecutiveDashboard({
                           setVerifyingCsdId(null);
                         }
                       }}
-                      className="mt-3 w-full py-1.5 rounded-[2px] bg-[#F6F7F8] hover:bg-[#EBF6F6] border border-[#D9DDE2] text-[#0D6E6E] text-[11px] font-bold cursor-pointer"
+                      className="mt-3 w-full py-1.5 rounded-[2px] bg-[#F4F6F8] hover:bg-[#FFF3EC] border border-[#D8DFE6] text-[#F26522] text-[11px] font-bold cursor-pointer"
                     >
                       {verifyingCsdId === crew.id ? 'Checking National Treasury CSD...' : 'Re-Verify CSD & SARS Tax Pin'}
                     </button>

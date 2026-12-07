@@ -1,24 +1,18 @@
 {
-  "name": "Batho Pele InfraTrack — Contractor & Field Verification",
+  "name": "Batho Pele InfraTrack — Infrastructure Verification",
   "short_name": "InfraTrack ZA",
-  "description": "South African municipal infrastructure contractor verification, 20m GPS photo proof, and MFMA SLA enforcement.",
+  "description": "South African municipal & SOE infrastructure contractor verification, 20m GPS photo proof, and MFMA SLA enforcement.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#141414",
-  "theme_color": "#141414",
+  "background_color": "#1A1F2B",
+  "theme_color": "#F26522",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/logo.jpg",
-      "sizes": "1024x1024",
-      "type": "image/jpeg",
-      "purpose": "any"
-    },
-    {
-      "src": "/icon.svg",
+      "src": "/logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }

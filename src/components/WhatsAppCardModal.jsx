@@ -61,9 +61,9 @@ export default function WhatsAppCardModal({ item, onClose, onSent }) {
     ctx.fillRect(0, 0, 1080, 760);
 
     // SA flag top ribbon
-    ctx.fillStyle = '#0D6E6E';
+    ctx.fillStyle = '#F26522';
     ctx.fillRect(0, 0, 360, 10);
-    ctx.fillStyle = '#14B8A6';
+    ctx.fillStyle = '#F26522';
     ctx.fillRect(360, 0, 180, 10);
     ctx.fillStyle = '#DE3831';
     ctx.fillRect(540, 0, 270, 10);
@@ -143,7 +143,7 @@ export default function WhatsAppCardModal({ item, onClose, onSent }) {
     <div className="fixed inset-0 z-[1100] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
         {/* WhatsApp Green Header */}
-        <div className="px-5 py-4 bg-[#141414] text-white flex items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[#1A1F2B] text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-[#25D366] text-slate-950 flex items-center justify-center">
               <MessageCircle className="w-5 h-5" />

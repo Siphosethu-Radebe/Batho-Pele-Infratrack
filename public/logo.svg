@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Clean SANRAL-inspired swooping highway & infrastructure mark -->
+  <rect width="120" height="120" rx="6" fill="#FFFFFF"/>
+  <!-- Outer structural asphalt curve -->
+  <path d="M16 92 C28 50, 56 26, 104 22 C74 34, 54 58, 46 94 Z" fill="#1A1F2B"/>
+  <!-- Dynamic SANRAL Signature Orange primary highway ribbon -->
+  <path d="M28 96 C40 60, 66 38, 108 30 C82 46, 66 68, 60 96 Z" fill="#F26522"/>
+  <!-- Crisp white lane perspective stripe -->
+  <path d="M44 96 C54 68, 72 48, 102 36 C80 52, 68 72, 64 96 Z" fill="#FFFFFF" opacity="0.92"/>
+  <!-- Verified SA Road Green forward ribbon -->
+  <path d="M62 96 C68 72, 82 54, 108 42 C92 58, 84 74, 82 96 Z" fill="#007A4D"/>
+  <!-- Clean verification horizon bar -->
+  <rect x="16" y="100" width="88" height="5" rx="2.5" fill="#1A1F2B"/>
+  <rect x="16" y="100" width="38" height="5" rx="2.5" fill="#F26522"/>
+</svg>

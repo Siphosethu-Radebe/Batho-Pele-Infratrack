@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/logo.jpg" alt="Batho Pele InfraTrack — Official SA Municipal Civic Crest" width="160" />
+  <img src="./public/logo.svg" alt="Batho Pele InfraTrack — South African Infrastructure Mark" width="120" />
 </p>
 
 # Batho Pele InfraTrack — South African External Contractor Verification & SLA Enforcement

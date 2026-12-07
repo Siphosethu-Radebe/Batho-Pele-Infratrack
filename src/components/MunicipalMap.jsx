@@ -189,7 +189,7 @@ export default function MunicipalMap({
     const limit = selectedOrder.geofence_limit_m || 20;
     L.circle([selectedOrder.lat, selectedOrder.lng], {
       radius: limit,
-      color: '#0D6E6E',
+      color: '#F26522',
       fillColor: '#10b981',
       fillOpacity: 0.25,
       weight: 2.5,
@@ -240,12 +240,12 @@ export default function MunicipalMap({
   };
 
   return (
-    <div className="bg-white border border-[#D9DDE2] overflow-hidden flex flex-col">
-      <div className="px-4 py-2.5 border-b-2 border-[#0D6E6E] bg-[#F6F7F8] flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-white border border-[#D8DFE6] overflow-hidden flex flex-col">
+      <div className="px-4 py-2.5 border-b-2 border-[#F26522] bg-[#F4F6F8] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[#0D6E6E]" />
-          <h2 className="text-sm font-bold text-[#0D6E6E]">District &amp; SOE Operations Map</h2>
-          <span className="text-[11px] font-mono text-[#0D6E6E] bg-[#EBF6F6] border border-[#B2DFDB] px-2 py-0.5 hidden sm:inline">
+          <Layers className="w-4 h-4 text-[#F26522]" />
+          <h2 className="text-sm font-bold text-[#F26522]">District &amp; SOE Operations Map</h2>
+          <span className="text-[11px] font-mono text-[#F26522] bg-[#FFF3EC] border border-[#FBC9B0] px-2 py-0.5 hidden sm:inline">
             20m Strict GPS Geofence
           </span>
         </div>
@@ -266,10 +266,10 @@ export default function MunicipalMap({
                 categoryFilter === btn.id
                   ? btn.danger
                     ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
-                    : 'bg-[#0D6E6E] text-white border-[#0D6E6E]'
+                    : 'bg-[#F26522] text-white border-[#F26522]'
                   : btn.danger
                   ? 'bg-[#FEF2F2] text-[#C81E1E] hover:bg-[#FADDDD] border-[#FECACA]'
-                  : 'bg-white text-[#333333] hover:bg-[#EBF6F6] border-[#D9DDE2]'
+                  : 'bg-white text-[#333333] hover:bg-[#FFF3EC] border-[#D8DFE6]'
               }`}
             >
               {btn.label}
