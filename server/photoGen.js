@@ -198,16 +198,41 @@ export function generateEvidenceSvg({
   };
 }
 
+/**
+ * Validates actual binary file magic bytes to block spoofed MIME types
+ * and SVG Stored-XSS payloads on user/contractor uploads.
+ */
+export function validateImageMagicBytes(buffer, ext) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+  if (ext === 'png') {
+    return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  }
+  if (ext === 'jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (ext === 'webp') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  return false;
+}
+
 export function saveUploadedBase64Photo(workOrderId, stage, dataUrl) {
-  const match = /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,(.+)$/i.exec(dataUrl || '');
+  // Strictly allow raster PNG/JPEG/WebP only — reject svg+xml to prevent Stored XSS
+  const match = /^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i.exec(dataUrl || '');
   if (!match) {
-    throw new Error('Invalid photo payload. Expected a base64-encoded image data URL.');
+    throw new Error('Invalid photo payload. Only PNG, JPEG, or WebP live camera captures are permitted (SVG uploads blocked for XSS protection).');
   }
   const rawExt = match[1].toLowerCase();
-  const ext = rawExt === 'jpeg' ? 'jpg' : rawExt === 'svg+xml' ? 'svg' : rawExt;
+  const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
   const buffer = Buffer.from(match[2], 'base64');
   if (buffer.length > 8 * 1024 * 1024) {
     throw new Error('Photo exceeds 8MB maximum municipal upload size.');
+  }
+  if (!validateImageMagicBytes(buffer, ext)) {
+    throw new Error('Security Rejection: Uploaded image file bytes do not match declared PNG/JPEG/WebP magic signature.');
   }
   const hash = sha256Hex(buffer);
   const safeId = workOrderId.replace(/[^a-zA-Z0-9_-]/g, '');

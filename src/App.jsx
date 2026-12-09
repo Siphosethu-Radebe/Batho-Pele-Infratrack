@@ -153,7 +153,12 @@ export default function App() {
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // Ignore offline logout error
+    }
     setAuthSession({ token: '' });
     setSignedInUser(null);
     if (effectiveLockout) setLoginModalOpen(true);

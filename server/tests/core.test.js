@@ -13,6 +13,11 @@ import {
 import {
   authenticateUser,
   verifySessionToken,
+  revokeSessionToken,
+  hashPasswordScrypt,
+  verifyPasswordScrypt,
+  authenticateCrewForeman,
+  getExpectedCrewPin,
 } from '../auth.js';
 import { parseInboundResidentWhatsApp } from '../integrations/whatsappCloud.js';
 import { verifyCsdSupplier } from '../integrations/csdClient.js';
@@ -23,7 +28,12 @@ import {
   detectMetadataTampering,
   analyzeWorkOrderVisuals,
 } from '../visionAudit.js';
-import { createRateLimiter } from '../security.js';
+import {
+  createRateLimiter,
+  escapeCsvSafe,
+  verifyHmacSha256Signature,
+} from '../security.js';
+import { validateImageMagicBytes, saveUploadedBase64Photo } from '../photoGen.js';
 import { createEncryptedDbBackup, verifyEncryptedBackup } from '../backup.js';
 import { inspectRepairWithGeminiVision } from '../integrations/geminiVision.js';
 import { handleCarrierUssdSession } from '../integrations/ussdSmsGateway.js';
@@ -397,4 +407,59 @@ test('Gemini Multimodal Civil Inspector & SA Carrier USSD Gateway (*134*22846#) 
     },
   });
   assert.ok(certResp.includes('END AUTHENTIC MFMA CERT'));
+});
+
+test('Salted scrypt hashing, JWT JTI logout revocation, and Crew Field PIN auth enforce strict security', () => {
+  const hashA = hashPasswordScrypt('StrongMunicipalPass!2026');
+  const hashB = hashPasswordScrypt('StrongMunicipalPass!2026');
+  assert.notEqual(hashA, hashB); // Unique random salt per hash
+  assert.equal(verifyPasswordScrypt('StrongMunicipalPass!2026', hashA), true);
+  assert.equal(verifyPasswordScrypt('WrongPassword', hashA), false);
+
+  const session = authenticateUser('cfo@sedibeng.gov.za', 'Password123!');
+  assert.ok(verifySessionToken(session.token));
+  assert.equal(revokeSessionToken(session.token), true);
+  assert.equal(verifySessionToken(session.token), null); // Immediately invalidated!
+
+  const pin = getExpectedCrewPin('CONT-VAAL-01');
+  const crewAuth = authenticateCrewForeman(
+    { id: 'CONT-VAAL-01', name: 'Vaal Tar', lead_name: 'Sipho', csd_number: 'MAAA0814209', status: 'IDLE' },
+    pin
+  );
+  assert.ok(crewAuth.token);
+  assert.equal(verifySessionToken(crewAuth.token).crewId, 'CONT-VAAL-01');
+
+  const suspendedCrewAuth = authenticateCrewForeman(
+    { id: 'CONT-GHOST-11', name: 'Mzanzi Civil', status: 'SUSPENDED' },
+    '202600'
+  );
+  assert.ok(suspendedCrewAuth.error);
+});
+
+test('OWASP defenses block CSV Formula Injection, forged HMAC webhooks, and SVG/spoofed-magic-byte uploads', () => {
+  // 1. CSV Formula Injection
+  assert.equal(escapeCsvSafe('=CMD|\'/C calc\'!A0'), `"'=CMD|'/C calc'!A0"`);
+  assert.equal(escapeCsvSafe('+1+1'), `"'` + `+1+1"`);
+  assert.equal(escapeCsvSafe('@SUM(A1:A5)'), `"'@SUM(A1:A5)"`);
+  assert.equal(escapeCsvSafe('Normal Street 12'), '"Normal Street 12"');
+
+  // 2. HMAC-SHA256 Webhook Signature Verification
+  const raw = Buffer.from('{"entry":[{"changes":[]}]}');
+  const secret = 'meta-test-secret-12345';
+  const validSig = `sha256=${crypto.createHmac('sha256', secret).update(raw).digest('hex')}`;
+  assert.equal(verifyHmacSha256Signature(raw, validSig, secret).valid, true);
+  assert.equal(verifyHmacSha256Signature(Buffer.from('{"tampered":true}'), validSig, secret).valid, false);
+  assert.equal(verifyHmacSha256Signature(raw, '', secret).valid, false);
+
+  // 3. Magic-Byte Image Validation & SVG Stored-XSS Rejection
+  const validPngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+  const fakePngWithScript = Buffer.from('<script>alert(1)</script>');
+  assert.equal(validateImageMagicBytes(validPngHeader, 'png'), true);
+  assert.equal(validateImageMagicBytes(fakePngWithScript, 'png'), false);
+
+  const svgXssDataUrl = `data:image/svg+xml;base64,${Buffer.from('<svg onload="alert(1)"/>').toString('base64')}`;
+  assert.throws(() => saveUploadedBase64Photo('WO-TEST', 'BEFORE', svgXssDataUrl), /SVG uploads blocked/i);
+
+  const spoofedPngDataUrl = `data:image/png;base64,${fakePngWithScript.toString('base64')}`;
+  assert.throws(() => saveUploadedBase64Photo('WO-TEST', 'BEFORE', spoofedPngDataUrl), /magic signature/i);
 });

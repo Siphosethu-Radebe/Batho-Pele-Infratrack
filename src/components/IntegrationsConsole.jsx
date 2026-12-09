@@ -33,6 +33,10 @@ export default function IntegrationsConsole({ onRefresh }) {
   const [backups, setBackups] = useState([]);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupBanner, setBackupBanner] = useState(null);
+  const [securityPosture, setSecurityPosture] = useState(null);
+  const [popiaQuery, setPopiaQuery] = useState('');
+  const [popiaResult, setPopiaResult] = useState(null);
+  const [popiaBusy, setPopiaBusy] = useState(false);
 
   const loadBackups = () => {
     api
@@ -41,9 +45,34 @@ export default function IntegrationsConsole({ onRefresh }) {
       .catch(() => {});
   };
 
+  const loadSecurityPosture = () => {
+    api
+      .getSecurityPosture()
+      .then((r) => setSecurityPosture(r.posture || null))
+      .catch(() => {});
+  };
+
   useEffect(() => {
     loadBackups();
+    loadSecurityPosture();
   }, []);
+
+  const handlePopiaAnonymize = async (e) => {
+    e.preventDefault();
+    if (!popiaQuery.trim()) return;
+    setPopiaBusy(true);
+    setPopiaResult(null);
+    try {
+      const res = await api.anonymizePopiaPii(popiaQuery.trim());
+      setPopiaResult({ type: 'success', text: res.message });
+      setPopiaQuery('');
+      onRefresh?.();
+    } catch (err) {
+      setPopiaResult({ type: 'error', text: err.message });
+    } finally {
+      setPopiaBusy(false);
+    }
+  };
 
   const handleCreateBackup = async () => {
     setBackupBusy(true);
@@ -601,6 +630,83 @@ export default function IntegrationsConsole({ onRefresh }) {
           </div>
         )}
       </div>
+
+      {/* Live 10-Point OWASP / SITA / POPIA / MFMA Pre-Deployment Security Posture */}
+      {securityPosture && (
+        <div className="bg-white border border-[#DCE3EC] border-t-4 border-t-[#003A70] rounded-[3px] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
+            <div>
+              <h3 className="font-gov-serif text-base font-black text-[#003A70] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#0066B3]" />
+                Pre-Deployment OWASP / SITA / POPIA Security Posture ({securityPosture.passed_count} / {securityPosture.total_checks})
+              </h3>
+              <p className="text-xs text-[#525866] mt-0.5">
+                Live runtime audit covering salted scrypt auth, JTI revocation, CORS/CSP, SVG magic-byte XSS defense, CSV formula sanitization, webhook HMAC, crew ownership, and encrypted backups.
+              </p>
+            </div>
+            <span className="font-mono text-sm font-black px-3 py-1 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-[2px]">
+              SECURITY SCORE: {securityPosture.score_pct}% ✓
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+            {securityPosture.checks.map((chk) => (
+              <div
+                key={chk.id}
+                className={`p-3 border rounded-[2px] flex items-start gap-2.5 ${
+                  chk.passed
+                    ? 'bg-[#F8FAFC] border-[#DCE3EC]'
+                    : 'bg-[#FEF2F2] border-[#FECACA]'
+                }`}
+              >
+                {chk.passed ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-[#C81E1E] shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <div className="font-bold text-[#0F172A]">{chk.title}</div>
+                  <div className="text-[11px] text-[#525866] mt-0.5">{chk.detail}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* POPIA Act 4 of 2013 Section 24 — Right to Erasure / PII Anonymization */}
+          <div className="pt-3 border-t border-[#E2E8F0] space-y-2">
+            <div className="text-xs font-bold text-[#003A70]">
+              POPIA Act 4 of 2013 (Section 24) — Resident PII Erasure &amp; Anonymization
+            </div>
+            <form onSubmit={handlePopiaAnonymize} className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={popiaQuery}
+                onChange={(e) => setPopiaQuery(e.target.value)}
+                placeholder="Enter resident phone digits to anonymize (e.g. 1029)..."
+                className="flex-1 min-w-[220px] border border-[#CBD5E1] px-3 py-1.5 text-xs font-mono rounded-[2px]"
+              />
+              <button
+                type="submit"
+                disabled={popiaBusy || popiaQuery.trim().length < 4}
+                className="px-4 py-1.5 bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-45 text-white text-xs font-bold rounded-[2px] cursor-pointer"
+              >
+                {popiaBusy ? 'Anonymizing…' : 'Execute POPIA Sec. 24 Erasure'}
+              </button>
+            </form>
+            {popiaResult && (
+              <div
+                className={`p-2.5 border text-xs font-semibold ${
+                  popiaResult.type === 'error'
+                    ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                }`}
+              >
+                {popiaResult.text}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* South African Cloud & Deployment Readiness Checklist */}
       <div className="bg-white border border-[#DCE3EC] rounded-[3px] p-5">

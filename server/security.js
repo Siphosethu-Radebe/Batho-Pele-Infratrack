@@ -1,7 +1,12 @@
+import crypto from 'node:crypto';
+
 /**
- * Production Security Middleware:
+ * Production Security Middleware & Cryptographic Guards:
  * - Zero-dependency sliding-window IP rate limiter (brute-force & spam protection)
- * - Hardened gov.za HTTP security headers (HSTS, CSP, X-Frame-Options, Permissions-Policy)
+ * - Explicit CORS origin allowlist (blocks arbitrary cross-origin API calls)
+ * - Hardened gov.za HTTP security headers including Content-Security-Policy (CSP)
+ * - Constant-time HMAC-SHA256 webhook signature verifier (Meta WhatsApp Cloud API)
+ * - OWASP CSV Formula Injection sanitizer (=, +, -, @, \t, \r)
  * - Environment-driven Production Lockout Mode helper
  */
 
@@ -11,13 +16,88 @@ export function isProductionLockout() {
   return String(process.env.NODE_ENV || '').toLowerCase() === 'production';
 }
 
+export function buildCorsOptions() {
+  const rawList = String(process.env.ALLOWED_ORIGINS || '').trim();
+  const explicitOrigins = rawList
+    ? rawList.split(',').map((o) => o.trim()).filter(Boolean)
+    : ['http://localhost:4000', 'http://localhost:5173', 'http://127.0.0.1:4000', 'http://127.0.0.1:5173'];
+
+  return {
+    origin(origin, callback) {
+      // Allow same-origin requests / server-to-server webhooks without Origin header
+      if (!origin) return callback(null, true);
+      if (explicitOrigins.includes(origin) || explicitOrigins.includes('*')) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS Policy Blocked: Origin "${origin}" is not in ALLOWED_ORIGINS.`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  };
+}
+
 export function securityHeadersMiddleware(_req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=(self)');
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com",
+      "connect-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'",
+    ].join('; ')
+  );
   next();
+}
+
+/**
+ * Prevents Excel / LibreOffice CSV Formula Injection (DDE attacks) by prefixing
+ * dangerous leading formula triggers (=, +, -, @, tab, CR) with a single quote.
+ */
+export function escapeCsvSafe(value) {
+  let str = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Verifies Meta WhatsApp Business Cloud API `X-Hub-Signature-256: sha256=<hex>`
+ * using constant-time HMAC-SHA256 comparison against the raw JSON body bytes.
+ */
+export function verifyHmacSha256Signature(rawBodyBuffer, signatureHeader, appSecret) {
+  if (!appSecret) {
+    // Only skip if no secret configured AND not in production lockout
+    return { valid: !isProductionLockout(), skipped: !isProductionLockout(), reason: isProductionLockout() ? 'WHATSAPP_APP_SECRET required in production.' : 'Sandbox mode (no WHATSAPP_APP_SECRET set).' };
+  }
+  if (!signatureHeader || !String(signatureHeader).startsWith('sha256=')) {
+    return { valid: false, skipped: false, reason: 'Missing or malformed X-Hub-Signature-256 header.' };
+  }
+  const providedHex = String(signatureHeader).slice(7).trim();
+  const expectedHex = crypto
+    .createHmac('sha256', appSecret)
+    .update(rawBodyBuffer || Buffer.alloc(0))
+    .digest('hex');
+
+  if (providedHex.length !== expectedHex.length) {
+    return { valid: false, skipped: false, reason: 'Webhook HMAC signature length mismatch.' };
+  }
+  const match = crypto.timingSafeEqual(Buffer.from(providedHex, 'utf8'), Buffer.from(expectedHex, 'utf8'));
+  return {
+    valid: match,
+    skipped: false,
+    reason: match ? 'HMAC-SHA256 webhook signature verified.' : 'Invalid webhook HMAC-SHA256 signature.',
+  };
 }
 
 export function createRateLimiter({
@@ -28,7 +108,6 @@ export function createRateLimiter({
 }) {
   const store = new Map();
 
-  // Periodically prune expired IP buckets so memory stays flat
   const cleaner = setInterval(() => {
     const now = Date.now();
     for (const [k, entry] of store.entries()) {

@@ -17,6 +17,7 @@ services:
     volumes:
       - infratrack_data:/app/server/data
       - infratrack_uploads:/app/server/uploads
+      - infratrack_backups:/app/server/backups
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,4 +43,5 @@ services:
 volumes:
   infratrack_data:
   infratrack_uploads:
+  infratrack_backups:
   pg_data:

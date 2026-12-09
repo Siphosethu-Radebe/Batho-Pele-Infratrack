@@ -113,6 +113,12 @@ export const api = {
   fileCrewBlacklistReferral: (crewId) =>
     request(`/crews/${encodeURIComponent(crewId)}/blacklist-refer`, { method: 'POST' }),
   getRuntimeConfig: () => request('/config/runtime'),
+  getSecurityPosture: () => request('/security/posture'),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  crewLogin: (crew_id, pin) =>
+    request('/auth/crew-login', { method: 'POST', body: JSON.stringify({ crew_id, pin }) }),
+  anonymizePopiaPii: (phone_query) =>
+    request('/admin/popia/anonymize', { method: 'POST', body: JSON.stringify({ phone_query }) }),
   getBackups: () => request('/admin/backups'),
   createEncryptedBackup: () => request('/admin/backup', { method: 'POST' }),
   verifyEncryptedBackup: (filename) =>

@@ -20,7 +20,7 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
 
-RUN mkdir -p /app/server/data /app/server/uploads && chown -R node:node /app
+RUN mkdir -p /app/server/data /app/server/uploads /app/server/backups && chown -R node:node /app
 USER node
 
 EXPOSE 4000
