@@ -2,6 +2,7 @@ node_modules/
 dist/
 server/data/
 server/uploads/
+server/backups/
 .env
 .env.local
 *.log

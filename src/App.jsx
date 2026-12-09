@@ -9,12 +9,15 @@ import {
   ShieldCheck,
   Radio,
   X,
+  Lock,
+  LogOut,
 } from 'lucide-react';
 import { api, setAuthSession } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
 import FieldCrewMobile from './components/FieldCrewMobile.jsx';
 import ResidentPortal from './components/ResidentPortal.jsx';
 import CertificateVerifierModal from './components/CertificateVerifierModal.jsx';
+import OfficialLoginModal from './components/OfficialLoginModal.jsx';
 
 export const OFFICIAL_ROLES = [
   {
@@ -73,10 +76,44 @@ export default function App() {
   const [verifierQuery, setVerifierQuery] = useState('');
   const [sseConnected, setSseConnected] = useState(false);
   const [liveToast, setLiveToast] = useState(null);
+  const [runtimeConfig, setRuntimeConfig] = useState(null);
+  const [lockoutPreview, setLockoutPreview] = useState(false);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [signedInUser, setSignedInUser] = useState(null);
   const toastTimerRef = useRef(null);
   const refreshDebounceRef = useRef(null);
 
-  const activeRole = OFFICIAL_ROLES.find((r) => r.id === activeRoleId) || OFFICIAL_ROLES[0];
+  const serverLockout = Boolean(runtimeConfig?.production_lockout);
+  const effectiveLockout = serverLockout || lockoutPreview;
+  const activeRole =
+    signedInUser
+      ? OFFICIAL_ROLES.find((r) => r.id === signedInUser.role) || {
+          id: signedInUser.role,
+          name: signedInUser.name,
+          title: signedInUser.title,
+          badge: signedInUser.badge,
+          canApprovePayment: signedInUser.canApprovePayment,
+          canDispatch: signedInUser.canDispatch,
+        }
+      : OFFICIAL_ROLES.find((r) => r.id === activeRoleId) || OFFICIAL_ROLES[0];
+
+  useEffect(() => {
+    api
+      .getRuntimeConfig()
+      .then((cfg) => {
+        setRuntimeConfig(cfg);
+        if (cfg?.production_lockout) {
+          api
+            .getAuthMe()
+            .then((me) => {
+              if (me?.user) setSignedInUser(me.user);
+              else setLoginModalOpen(true);
+            })
+            .catch(() => setLoginModalOpen(true));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const openCertificateVerifier = useCallback((certNumber = '') => {
     setVerifierQuery(certNumber || '');
@@ -107,10 +144,19 @@ export default function App() {
     setAuthSession({ role: nextRoleId });
     try {
       const res = await api.login(chosen.email, 'Password123!');
-      if (res?.token) setAuthSession({ token: res.token, role: nextRoleId });
+      if (res?.token) {
+        setAuthSession({ token: res.token, role: nextRoleId });
+        if (res.user) setSignedInUser(res.user);
+      }
     } catch {
       // Fallback to demo session header if offline
     }
+  };
+
+  const handleSignOut = () => {
+    setAuthSession({ token: '' });
+    setSignedInUser(null);
+    if (effectiveLockout) setLoginModalOpen(true);
   };
 
   useEffect(() => {
@@ -287,6 +333,21 @@ export default function App() {
               <Radio className={`w-3 h-3 ${sseConnected ? 'text-[#38BDF8]' : 'text-[#64748B]'}`} />
               {sseConnected ? 'LIVE SSE' : 'SYNCING'}
             </span>
+            {!serverLockout && (
+              <button
+                type="button"
+                onClick={() => setLockoutPreview((v) => !v)}
+                className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono font-bold cursor-pointer transition ${
+                  lockoutPreview
+                    ? 'bg-[#C81E1E] border-[#FCA5A5] text-white'
+                    : 'bg-[#003A70] border-[#245C91] text-[#E2EDF7] hover:bg-[#0066B3]'
+                }`}
+                title="Toggle Production Lockout Mode (hides Demo Role switcher, Reset Demo & Field fraud-bypass switches)"
+              >
+                <Lock className="w-2.5 h-2.5" />
+                {lockoutPreview ? 'PROD LOCKOUT ON' : 'DEMO MODE'}
+              </button>
+            )}
             <span className="text-[#3B628A] hidden md:inline">|</span>
             <span className="hidden md:inline-flex items-center gap-1 font-semibold text-white">
               <PhoneCall className="w-3 h-3 text-[#60A5FA]" />
@@ -338,21 +399,61 @@ export default function App() {
 
             <div className="flex flex-wrap items-center gap-2 bg-[#F8FAFC] border border-[#DCE3EC] px-2.5 py-1.5 text-xs">
               <UserCheck className="w-3.5 h-3.5 text-[#0066B3] shrink-0" />
-              <span className="font-semibold text-[#334155] text-[11px]">Official Role:</span>
-              <select
-                value={activeRoleId}
-                onChange={(e) => handleRoleSwitch(e.target.value)}
-                className="bg-white border border-[#CBD5E1] px-2 py-0.5 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0066B3]"
-              >
-                {OFFICIAL_ROLES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.title})
-                  </option>
-                ))}
-              </select>
-              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]">
-                {activeRole.badge}
-              </span>
+              {effectiveLockout ? (
+                <>
+                  <span className="font-bold text-[#0F172A] text-xs">
+                    {signedInUser ? `${signedInUser.name} (${signedInUser.title})` : 'Not Signed In'}
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]">
+                    {signedInUser ? 'SIGNED JWT ✓' : 'LOCKED'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLoginModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#003A70] hover:bg-[#0066B3] text-white text-[10px] font-bold cursor-pointer"
+                  >
+                    <Lock className="w-3 h-3" />
+                    Official Sign-In
+                  </button>
+                  {signedInUser && (
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white hover:bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] text-[10px] font-bold cursor-pointer"
+                      title="Sign out"
+                    >
+                      <LogOut className="w-3 h-3" />
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-[#334155] text-[11px]">Official Role:</span>
+                  <select
+                    value={activeRoleId}
+                    onChange={(e) => handleRoleSwitch(e.target.value)}
+                    className="bg-white border border-[#CBD5E1] px-2 py-0.5 text-xs font-bold text-[#0F172A] focus:outline-none focus:border-[#0066B3]"
+                  >
+                    {OFFICIAL_ROLES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.title})
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]">
+                    {activeRole.badge}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLoginModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#003A70] hover:bg-[#0066B3] text-white text-[10px] font-bold cursor-pointer"
+                    title="Open Official gov.za JWT & Microsoft Entra ID Sign-In Gate"
+                  >
+                    <Lock className="w-3 h-3" />
+                    Sign In
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -401,14 +502,16 @@ export default function App() {
                 <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
                 Refresh
               </button>
-              <button
-                type="button"
-                onClick={handleResetDemo}
-                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#00284E] hover:bg-[#0066B3] text-white border border-[#245C91] text-[11px] font-semibold cursor-pointer transition"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset Demo
-              </button>
+              {!effectiveLockout && (
+                <button
+                  type="button"
+                  onClick={handleResetDemo}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#00284E] hover:bg-[#0066B3] text-white border border-[#245C91] text-[11px] font-semibold cursor-pointer transition"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset Demo
+                </button>
+              )}
             </div>
           </div>
         </nav>
@@ -514,6 +617,7 @@ export default function App() {
             <FieldCrewMobile
               workOrders={workOrders}
               crews={crews}
+              productionLockout={effectiveLockout}
               onRefresh={() => loadAll(false)}
             />
           ) : (
@@ -609,6 +713,19 @@ export default function App() {
         open={verifierOpen}
         initialQuery={verifierQuery}
         onClose={() => setVerifierOpen(false)}
+      />
+
+      {/* Official gov.za JWT & Microsoft Entra ID Sign-In Gate */}
+      <OfficialLoginModal
+        open={loginModalOpen}
+        productionLockout={effectiveLockout && !signedInUser}
+        ssoStatus={runtimeConfig?.sso}
+        onClose={() => setLoginModalOpen(false)}
+        onAuthenticated={(user) => {
+          setSignedInUser(user);
+          if (user?.role) setActiveRoleId(user.role);
+          loadAll(false);
+        }}
       />
 
       {/* Real-Time Live SSE Toast Banner */}

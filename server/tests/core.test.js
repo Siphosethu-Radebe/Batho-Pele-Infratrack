@@ -23,6 +23,10 @@ import {
   detectMetadataTampering,
   analyzeWorkOrderVisuals,
 } from '../visionAudit.js';
+import { createRateLimiter } from '../security.js';
+import { createEncryptedDbBackup, verifyEncryptedBackup } from '../backup.js';
+import { inspectRepairWithGeminiVision } from '../integrations/geminiVision.js';
+import { handleCarrierUssdSession } from '../integrations/ussdSmsGateway.js';
 
 function createTempDb() {
   const mem = new DatabaseSync(':memory:');
@@ -335,4 +339,62 @@ test('AI Visual Auditor flags unfixed Before=After fakes and detects Photoshop/A
   assert.equal(cleanAudit.verdict, 'VERIFIED_REPAIR_CONFIRMED');
   assert.equal(cleanAudit.flags.length, 0);
   assert.ok(cleanAudit.before_after_change_pct >= 50);
+});
+
+test('Sliding-window IP rate limiter enforces HTTP 429 lockout with Retry-After header', () => {
+  const limiter = createRateLimiter({ windowMs: 60000, maxRequests: 2, keyPrefix: 'test-rl' });
+  const makeRes = () => {
+    const headers = {};
+    let statusCode = 200;
+    let body = null;
+    return {
+      headers,
+      get statusCode() { return statusCode; },
+      get body() { return body; },
+      setHeader(k, v) { headers[k] = v; },
+      status(code) { statusCode = code; return this; },
+      json(obj) { body = obj; return this; },
+    };
+  };
+  const req = { headers: {}, socket: { remoteAddress: '10.0.0.5' } };
+  let passed = 0;
+  limiter(req, makeRes(), () => { passed += 1; });
+  limiter(req, makeRes(), () => { passed += 1; });
+  const thirdRes = makeRes();
+  limiter(req, thirdRes, () => { passed += 1; });
+
+  assert.equal(passed, 2);
+  assert.equal(thirdRes.statusCode, 429);
+  assert.ok(thirdRes.headers['Retry-After']);
+});
+
+test('AES-256-GCM Encrypted POPIA Database Backup creates and authenticates snapshot cleanly', () => {
+  const manifest = createEncryptedDbBackup('Unit Test Custodian');
+  assert.equal(manifest.algorithm, 'AES-256-GCM');
+  assert.ok(manifest.encrypted_bytes > 28);
+  const check = verifyEncryptedBackup(manifest.filename);
+  assert.equal(check.valid, true);
+  assert.equal(check.plaintext_sha256, manifest.plaintext_sha256);
+});
+
+test('Gemini Multimodal Civil Inspector & SA Carrier USSD Gateway (*134*22846#) operate cleanly', async () => {
+  const inspection = await inspectRepairWithGeminiVision({
+    wo: { id: 'WO-2026-1001', category: 'POTHOLE', before_photo_url: '/uploads/b.svg', after_photo_url: '/uploads/a.svg' },
+    perceptualAudit: { verdict: 'VERIFIED_REPAIR_CONFIRMED', visual_confidence_score: 96, before_after_change_pct: 48, flags: [] },
+  });
+  assert.equal(inspection.repair_verified, true);
+  assert.equal(inspection.workmanship_grade, 'A_EXCELLENT');
+  assert.equal(inspection.surface_checklist.length, 3);
+
+  const menu = handleCarrierUssdSession({ text: '', phoneNumber: '+27820001340', handlers: {} });
+  assert.ok(menu.startsWith('CON BATHO PELE INFRATRACK'));
+
+  const certResp = handleCarrierUssdSession({
+    text: '4*CERT-MFMA-2026-0101',
+    phoneNumber: '+27820001340',
+    handlers: {
+      verifyCertificate: () => ({ verified: true, cert_number: 'CERT-MFMA-2026-0101', contractor_name: 'Vaal Tar', net_payable_zar: 21420 }),
+    },
+  });
+  assert.ok(certResp.includes('END AUTHENTIC MFMA CERT'));
 });

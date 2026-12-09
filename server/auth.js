@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isProductionLockout } from './security.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'batho-pele-dev-mfma-secret-change-in-prod';
 
@@ -105,7 +106,10 @@ export function attachAuthUser(req, _res, next) {
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
   const decoded = verifySessionToken(bearer);
   if (decoded) {
-    req.user = decoded;
+    req.user = { ...decoded, authMode: 'SIGNED_JWT' };
+  } else if (isProductionLockout()) {
+    // Production Lockout Mode: NEVER allow X-Demo-Role fallback! Require verified JWT.
+    req.user = null;
   } else {
     // Allow header role override in local demo mode ONLY if no JWT provided
     const roleHint = req.headers['x-demo-role'];
@@ -118,7 +122,12 @@ export function attachAuthUser(req, _res, next) {
 
 export function requirePermission(permissionFlag) {
   return (req, res, next) => {
-    if (!req.user || !req.user[permissionFlag]) {
+    if (!req.user) {
+      return res.status(401).json({
+        error: 'Production Lockout Active: Valid gov.za JWT / Microsoft Entra ID session is required.',
+      });
+    }
+    if (!req.user[permissionFlag]) {
       return res.status(403).json({
         error: `MFMA Section 65 Segregation of Duties Violation: "${req.user?.title || 'Unauthenticated'}" is not authorised for this action (${permissionFlag}).`,
       });
@@ -132,7 +141,8 @@ export function getSsoStatus() {
   return {
     provider: 'Microsoft Entra ID / SITA gov.za OIDC',
     configured,
-    mode: configured ? 'LIVE_OIDC_SSO' : 'LOCAL_JWT_RBAC',
+    production_lockout: isProductionLockout(),
+    mode: configured ? 'LIVE_OIDC_SSO' : isProductionLockout() ? 'STRICT_JWT_LOCKOUT' : 'LOCAL_JWT_RBAC',
     tenant: process.env.ENTRA_TENANT_ID || 'Not configured (using signed HS256 JWT)',
   };
 }

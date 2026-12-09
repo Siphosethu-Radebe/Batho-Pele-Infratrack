@@ -323,6 +323,7 @@ export default function VisualForensicPanel({
             <div className="flex flex-wrap items-center gap-1.5 border-b border-[#DCE3EC] pb-2">
               {[
                 { id: 'HEATMAP', label: 'Pixel-Diff Repair Heatmap', icon: Layers },
+                { id: 'GEMINI', label: 'Gemini Vision Civil Inspector', icon: ScanEye },
                 { id: 'PHASH', label: '64-Bit Perceptual Hash Matrix', icon: Grid3X3 },
                 { id: 'CROSS_JOB', label: 'Cross-Job Recycled Photo Scan', icon: Database },
               ].map((m) => {
@@ -402,6 +403,71 @@ export default function VisualForensicPanel({
                     </div>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {viewMode === 'GEMINI' && (
+              <div className="bg-[#F8FAFC] border border-[#DCE3EC] p-4 space-y-3 text-xs">
+                {(() => {
+                  const gm = audit?.gemini_multimodal;
+                  if (!gm) {
+                    return <p className="text-[#525866]">Click &quot;Re-Run Visual Audit&quot; to execute Gemini Multimodal Civil Inspection.</p>;
+                  }
+                  const gradeBad = gm.workmanship_grade === 'F_UNFIXED_OR_FAKE';
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE3EC] pb-2.5">
+                        <div>
+                          <div className="font-bold text-[#003A70] flex items-center gap-1.5">
+                            <ScanEye className="w-4 h-4 text-[#0066B3]" />
+                            <span>{gm.provider} ({gm.model})</span>
+                          </div>
+                          <div className="font-mono text-[10px] text-[#64748B] mt-0.5">
+                            Engine Mode: <b>{gm.mode}</b> • Lighting &amp; Angle-Invariant Semantic Check
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono text-xs font-black px-2.5 py-1 border rounded-[2px] ${
+                            gradeBad
+                              ? 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
+                              : 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                          }`}
+                        >
+                          GRADE: {gm.workmanship_grade} ({gm.confidence_pct}%)
+                        </span>
+                      </div>
+
+                      <p className="text-[#1E293B] bg-white border border-[#DCE3EC] p-3 leading-relaxed">
+                        <b>Civil Engineering Finding:</b> {gm.lighting_angle_invariant_notes}
+                      </p>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase text-[#525866]">
+                          COLTO / SANS Surface Remediation Checklist
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {(gm.surface_checklist || []).map((c, idx) => (
+                            <div
+                              key={idx}
+                              className={`p-2.5 border rounded-[2px] flex items-start gap-2 ${
+                                c.passed
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                                  : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                              }`}
+                            >
+                              {c.passed ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                              ) : (
+                                <AlertTriangle className="w-3.5 h-3.5 text-[#C81E1E] shrink-0 mt-0.5" />
+                              )}
+                              <span className="text-[11px] font-semibold">{c.item}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             )}
 

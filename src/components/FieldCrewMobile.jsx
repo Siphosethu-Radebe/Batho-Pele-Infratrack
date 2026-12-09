@@ -33,7 +33,7 @@ import {
 const OFFLINE_QUEUE_KEY = 'batho_pele_offline_evidence_queue_v2';
 const GEOFENCE_LIMIT = 20;
 
-export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh }) {
+export default function FieldCrewMobile({ workOrders = [], crews = [], productionLockout = false, onRefresh }) {
   const activeCrews = crews.filter((c) => c.status !== 'SUSPENDED');
   const [selectedCrewId, setSelectedCrewId] = useState(activeCrews[0]?.id || 'CONT-VAAL-01');
   const [selectedOrderId, setSelectedOrderId] = useState(null);
@@ -907,7 +907,8 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                     : t.submitAfter}
                 </button>
 
-                {/* Collapsible Anti-Fraud Demo Testing Box */}
+                {/* Collapsible Anti-Fraud Demo Testing Box (hidden in Production Lockout Mode!) */}
+                {!productionLockout && (
                 <div className="rounded-xl border border-dashed border-red-300 bg-red-50/50 p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-extrabold text-red-800 flex items-center gap-1">
@@ -995,6 +996,7 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                     )}
                   </div>
                 </div>
+                )}
               </form>
             )}
           </div>

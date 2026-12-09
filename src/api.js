@@ -112,6 +112,11 @@ export const api = {
     request(`/crews/${encodeURIComponent(crewId)}/penalty-referral`),
   fileCrewBlacklistReferral: (crewId) =>
     request(`/crews/${encodeURIComponent(crewId)}/blacklist-refer`, { method: 'POST' }),
+  getRuntimeConfig: () => request('/config/runtime'),
+  getBackups: () => request('/admin/backups'),
+  createEncryptedBackup: () => request('/admin/backup', { method: 'POST' }),
+  verifyEncryptedBackup: (filename) =>
+    request('/admin/backups/verify', { method: 'POST', body: JSON.stringify({ filename }) }),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),

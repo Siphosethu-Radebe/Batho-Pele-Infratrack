@@ -12,8 +12,12 @@ import {
   Banknote,
   Download,
   ShieldAlert,
+  HardDrive,
+  Lock,
+  ScanEye,
+  Smartphone,
 } from 'lucide-react';
-import { api, formatZar } from '../api.js';
+import { api, formatZar, formatDateTime } from '../api.js';
 
 export default function IntegrationsConsole({ onRefresh }) {
   const [status, setStatus] = useState(null);
@@ -25,6 +29,56 @@ export default function IntegrationsConsole({ onRefresh }) {
   const [erpBatch, setErpBatch] = useState(null);
   const [erpLoading, setErpLoading] = useState(false);
   const [erpError, setErpError] = useState('');
+
+  const [backups, setBackups] = useState([]);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupBanner, setBackupBanner] = useState(null);
+
+  const loadBackups = () => {
+    api
+      .getBackups()
+      .then((r) => setBackups(r.backups || []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadBackups();
+  }, []);
+
+  const handleCreateBackup = async () => {
+    setBackupBusy(true);
+    setBackupBanner(null);
+    try {
+      const res = await api.createEncryptedBackup();
+      setBackups(res.backups || []);
+      setBackupBanner({
+        type: 'success',
+        text: `AES-256-GCM Backup created: ${res.backup.filename} (${res.backup.encrypted_bytes.toLocaleString()} bytes • SHA-256 ${res.backup.encrypted_sha256.slice(0, 16)}…)`,
+      });
+      onRefresh?.();
+    } catch (err) {
+      setBackupBanner({ type: 'error', text: err.message });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleVerifyBackup = async (filename) => {
+    setBackupBanner(null);
+    try {
+      const res = await api.verifyEncryptedBackup(filename);
+      setBackupBanner(
+        res.verification?.valid
+          ? {
+              type: 'success',
+              text: `AES-256-GCM Decryption & Auth Tag Verified ✓ (${filename} — ${res.verification.decrypted_bytes.toLocaleString()} bytes intact).`,
+            }
+          : { type: 'error', text: `Verification failed: ${res.verification?.error || 'Corrupted archive'}` }
+      );
+    } catch (err) {
+      setBackupBanner({ type: 'error', text: err.message });
+    }
+  };
 
   const handleRunErpBatch = async () => {
     setErpLoading(true);
@@ -148,6 +202,48 @@ export default function IntegrationsConsole({ onRefresh }) {
           </div>
           <p className="text-[11px] text-[#525866] mt-1">
             Docker + PostgreSQL 16 DDL + S3 Cape Town encrypted storage ready.
+          </p>
+        </div>
+      </div>
+
+      {/* Second Row: Gemini Vision AI + Carrier USSD/SMS + Security Hardening */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div className="bg-white border-t-4 border-t-[#0066B3] border border-[#DCE3EC] rounded-[3px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase text-[#003A70]">Gemini Multimodal Vision AI</span>
+            <ScanEye className="w-4 h-4 text-[#0066B3]" />
+          </div>
+          <div className="font-bold text-sm text-[#0F172A] mt-1.5">
+            {status?.gemini_vision?.mode || 'MULTIMODAL_SANDBOX_FALLBACK'}
+          </div>
+          <p className="text-[11px] text-[#525866] mt-1">
+            Model: <code className="font-mono">{status?.gemini_vision?.model || 'gemini-2.5-flash'}</code> — set <code className="font-mono">GEMINI_API_KEY</code> for live lighting/angle civil grading.
+          </p>
+        </div>
+
+        <div className="bg-white border-t-4 border-t-[#0066B3] border border-[#DCE3EC] rounded-[3px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase text-[#003A70]">SA USSD &amp; SMS Gateway</span>
+            <Smartphone className="w-4 h-4 text-[#0066B3]" />
+          </div>
+          <div className="font-bold text-sm text-[#0F172A] mt-1.5">
+            {status?.ussd_sms?.shortcode || '*134*22846#'} ({status?.ussd_sms?.mode || 'SANDBOX_USSD_WEBHOOK_READY'})
+          </div>
+          <p className="text-[11px] text-[#525866] mt-1">
+            Africa&apos;s Talking / Clickatell carrier webhook live at <code className="font-mono">/api/webhooks/ussd</code>.
+          </p>
+        </div>
+
+        <div className="bg-white border-t-4 border-t-[#003A70] border border-[#DCE3EC] rounded-[3px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase text-[#003A70]">Production Security &amp; Rate Limits</span>
+            <Lock className="w-4 h-4 text-[#003A70]" />
+          </div>
+          <div className="font-bold text-sm text-[#0F172A] mt-1.5">
+            {status?.security?.production_lockout ? 'PRODUCTION LOCKOUT ACTIVE' : 'RATE-LIMITED & POPIA ENFORCED'}
+          </div>
+          <p className="text-[11px] text-[#525866] mt-1">
+            Sliding-window IP rate limiter, HSTS/CSP headers, and POPIA Act 4 of 2013 resident consent active.
           </p>
         </div>
       </div>
@@ -435,6 +531,73 @@ export default function IntegrationsConsole({ onRefresh }) {
                 Download Signed EFT Batch JSON
               </button>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Automated AES-256-GCM Encrypted POPIA Database Backups */}
+      <div className="bg-white border border-[#DCE3EC] border-t-4 border-t-[#003A70] rounded-[3px] p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
+          <div>
+            <h3 className="font-gov-serif text-base font-black text-[#003A70] flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-[#0066B3]" />
+              Automated AES-256-GCM Encrypted POPIA Database Backups
+            </h3>
+            <p className="text-xs text-[#525866] mt-0.5">
+              Authenticated AES-256-GCM encrypted snapshots with SHA-256 integrity manifests pinned to South Africa (`af-south-1`).
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={backupBusy}
+            onClick={handleCreateBackup}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-50 text-white text-xs font-bold rounded-[2px] cursor-pointer shrink-0"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            {backupBusy ? 'Encrypting Snapshot…' : 'Create Encrypted AES-256-GCM Backup Now'}
+          </button>
+        </div>
+
+        {backupBanner && (
+          <div
+            className={`p-3 border text-xs font-semibold flex items-center gap-2 ${
+              backupBanner.type === 'error'
+                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+            }`}
+          >
+            {backupBanner.type === 'error' ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+            )}
+            <span>{backupBanner.text}</span>
+          </div>
+        )}
+
+        {backups.length === 0 ? (
+          <p className="text-xs text-[#64748B]">
+            No encrypted snapshots created yet in this environment. Click &quot;Create Encrypted AES-256-GCM Backup Now&quot; to generate and verify one live.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#E2E8F0] border border-[#DCE3EC]">
+            {backups.slice(0, 5).map((b) => (
+              <div key={b.filename} className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-mono font-bold text-[#003A70]">{b.filename}</div>
+                  <div className="text-[11px] text-[#525866]">
+                    {b.algorithm} • {b.encrypted_bytes?.toLocaleString()} bytes • {formatDateTime(b.created_at)} • SHA-256: <span className="font-mono">{b.encrypted_sha256?.slice(0, 14)}…</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleVerifyBackup(b.filename)}
+                  className="px-3 py-1 bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border border-[#C8DDF0] font-bold text-[11px] rounded-[2px] cursor-pointer"
+                >
+                  Verify Decryption ✓
+                </button>
+              </div>
+            ))}
           </div>
         )}
       </div>

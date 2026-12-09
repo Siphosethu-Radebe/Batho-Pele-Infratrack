@@ -58,6 +58,8 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [copiedCase, setCopiedCase] = useState(false);
   const [ussdOpen, setUssdOpen] = useState(false);
+  const [popiaConsent, setPopiaConsent] = useState(true);
+  const [showPopiaNotice, setShowPopiaNotice] = useState(false);
   const [listeningVoice, setListeningVoice] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
 
@@ -216,6 +218,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
         lat: reportForm.lat !== '' ? Number(reportForm.lat) : undefined,
         lng: reportForm.lng !== '' ? Number(reportForm.lng) : undefined,
         photo_data_url: residentPhoto || undefined,
+        popia_consent: popiaConsent,
       });
       setReportResult(res);
       setResidentPhoto(null);
@@ -871,6 +874,38 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               </div>
             </div>
 
+            {/* Mandatory POPIA Act 4 of 2013 Consent & Privacy Notice */}
+            <div className="bg-[#EDF4FA] border border-[#C8DDF0] rounded-[3px] p-3 space-y-2 text-xs">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={popiaConsent}
+                  onChange={(e) => setPopiaConsent(e.target.checked)}
+                  className="mt-0.5 accent-[#003A70]"
+                />
+                <span className="text-[#0F172A] leading-snug">
+                  <b>POPIA Act 4 of 2013 Consent:</b> I consent to the Municipality processing my fault location, optional photo, and masked contact number strictly for repair dispatch and WhatsApp/SMS verification notifications.
+                </span>
+              </label>
+              <div className="flex items-center justify-between pl-6">
+                <button
+                  type="button"
+                  onClick={() => setShowPopiaNotice((v) => !v)}
+                  className="text-[11px] font-bold text-[#0066B3] hover:underline cursor-pointer"
+                >
+                  {showPopiaNotice ? 'Hide POPIA Privacy Notice ▲' : 'Read POPIA Data Residency & Privacy Notice ▼'}
+                </button>
+                <span className="font-mono text-[10px] text-[#003A70] font-bold">af-south-1 Protected</span>
+              </div>
+              {showPopiaNotice && (
+                <div className="ml-6 p-2.5 bg-white border border-[#DCE3EC] text-[11px] text-[#475569] space-y-1">
+                  <p>• Your phone number is masked on public feeds and SIU audit dossiers (`+2782 *** 1029`).</p>
+                  <p>• Data is retained solely for MFMA Sec. 65 municipal service delivery verification in South Africa (`af-south-1`).</p>
+                  <p>• You may request deletion via the Municipal Information Officer at any time under POPIA Sec. 24.</p>
+                </div>
+              )}
+            </div>
+
             {reportResult && (
               <div
                 className={`p-4 rounded-[3px] border-2 text-xs space-y-2.5 ${
@@ -954,17 +989,10 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               </div>
             )}
 
-            <label className="flex items-start gap-2 text-[11px] text-[#374151] bg-[#F5F7FA] border border-[#DCE3EC] p-2.5 rounded-[2px] cursor-pointer">
-              <input required type="checkbox" defaultChecked className="mt-0.5 accent-[#003A70]" />
-              <span>
-                <b>POPIA Consent (Act 4 of 2013):</b> I consent to my mobile number being used solely for municipal WhatsApp service-delivery updates. Phone numbers are automatically masked in public records.
-              </span>
-            </label>
-
             <button
               type="submit"
-              disabled={reportSubmitting}
-              className="w-full py-3 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer"
+              disabled={reportSubmitting || !popiaConsent}
+              className="w-full py-3 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-45 text-white text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               <Send className="w-4 h-4" />
               {reportSubmitting ? 'Checking 50m Duplicates...' : 'Submit Resident Report'}

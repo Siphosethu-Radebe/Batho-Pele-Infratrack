@@ -34,6 +34,25 @@ import {
   getCsdIntegrationStatus,
   verifyCsdSupplier,
 } from './integrations/csdClient.js';
+import {
+  getGeminiVisionStatus,
+  inspectRepairWithGeminiVision,
+} from './integrations/geminiVision.js';
+import {
+  getUssdSmsStatus,
+  handleCarrierUssdSession,
+} from './integrations/ussdSmsGateway.js';
+import {
+  isProductionLockout,
+  securityHeadersMiddleware,
+  createRateLimiter,
+} from './security.js';
+import {
+  createEncryptedDbBackup,
+  listEncryptedBackups,
+  verifyEncryptedBackup,
+  getBackupStatus,
+} from './backup.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,14 +63,24 @@ seedDatabase({ forceReset: false });
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: Number(process.env.RATE_LIMIT_LOGIN_MAX || 25),
+  keyPrefix: 'login',
+  message: 'Too many sign-in attempts. Account login temporarily rate-limited for security.',
 });
+
+const publicRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: Number(process.env.RATE_LIMIT_PUBLIC_MAX || 60),
+  keyPrefix: 'public',
+  message: 'Rate limit exceeded on public citizen endpoint. Please try again shortly.',
+});
+
+app.use(securityHeadersMiddleware);
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: false }));
 app.use(attachAuthUser);
 app.use('/uploads', express.static(UPLOADS_DIR));
 
@@ -196,7 +225,7 @@ app.get('/api/health', (_req, res) => {
 // =========================================================================
 // AUTHENTICATION, RBAC & ENTERPRISE GOVERNMENT INTEGRATIONS
 // =========================================================================
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', loginRateLimiter, (req, res) => {
   const { email, password } = req.body || {};
   const result = authenticateUser(email, password);
   if (!result) {
@@ -213,7 +242,19 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.get('/api/auth/me', (req, res) => {
-  res.json({ user: req.user });
+  res.json({ user: req.user, production_lockout: isProductionLockout() });
+});
+
+app.get('/api/config/runtime', (_req, res) => {
+  const lockout = isProductionLockout();
+  res.json({
+    production_lockout: lockout,
+    demo_mode: !lockout,
+    sso: getSsoStatus(),
+    gemini_vision: getGeminiVisionStatus(),
+    ussd_sms: getUssdSmsStatus(),
+    backup: getBackupStatus(),
+  });
 });
 
 app.get('/api/integrations/status', (_req, res) => {
@@ -221,6 +262,15 @@ app.get('/api/integrations/status', (_req, res) => {
     sso: getSsoStatus(),
     whatsapp: getWhatsAppIntegrationStatus(),
     csd: getCsdIntegrationStatus(),
+    gemini_vision: getGeminiVisionStatus(),
+    ussd_sms: getUssdSmsStatus(),
+    backup: getBackupStatus(),
+    security: {
+      production_lockout: isProductionLockout(),
+      rate_limiting_active: true,
+      popia_consent_enforced: true,
+      hsts_csp_headers: true,
+    },
     cloud_residency: {
       region: process.env.CLOUD_REGION || 'af-south-1 (AWS Cape Town) / Azure South Africa North',
       database_engine: process.env.DATABASE_URL ? 'PostgreSQL (Production)' : 'SQLite WAL (Zero-Config Local) + Postgres DDL Ready',
@@ -229,6 +279,102 @@ app.get('/api/integrations/status', (_req, res) => {
       mscoa_ready: true,
     },
   });
+});
+
+// Real South African Carrier USSD Callback Webhook (Africa's Talking / Vodacom / MTN)
+app.post('/api/webhooks/ussd', publicRateLimiter, (req, res) => {
+  const { text = '', phoneNumber = '+27820001340' } = req.body || {};
+  const reply = handleCarrierUssdSession({
+    text,
+    phoneNumber,
+    handlers: {
+      reportFault: ({ category, wardNumber, streetAddress, phoneNumber: phone }) => {
+        const ward =
+          db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(wardNumber) ||
+          db.prepare('SELECT * FROM wards LIMIT 1').get();
+        const seq = nextWorkOrderSeq();
+        const id = `WO-2026-${seq}`;
+        const caseNumber = formatCaseNumber(ward.ward_number, seq);
+        const now = new Date().toISOString();
+        db.prepare(`
+          INSERT INTO work_orders (
+            id, case_number, client_entity, mscoa_vote_code, category, department, title, description, ward_number, suburb, street_address,
+            lat, lng, priority, status, assigned_crew_id, sla_hours, reported_by,
+            estimated_cost_zar, claimed_cost_zar, invoice_status, resident_reports_count, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REPORTED', NULL, ?, ?, ?, 0, 'UNBILLED', 1, ?)
+        `).run(
+          id,
+          caseNumber,
+          'Emfuleni Local Municipality',
+          MSCOA_BY_CATEGORY[category] || '0140-2210-RDS',
+          category,
+          DEPARTMENT_BY_CATEGORY[category],
+          `${category.replace('_', ' ')} Report — ${streetAddress}`,
+          `Submitted via Zero-Data Carrier USSD *134*22846#`,
+          ward.ward_number,
+          ward.name,
+          streetAddress,
+          ward.lat,
+          ward.lng,
+          category === 'WATER_LEAK' ? 'CRITICAL' : 'HIGH',
+          category === 'WATER_LEAK' ? 12 : 24,
+          `USSD Citizen (${maskPhonePopia(phone)})`,
+          category === 'WATER_LEAK' ? 22000 : category === 'POTHOLE' ? 18500 : 16500,
+          now
+        );
+        logAudit({
+          workOrderId: id,
+          actor: `USSD Caller (${maskPhonePopia(phone)})`,
+          actorRole: 'SA Carrier USSD Webhook (*134*22846#)',
+          action: 'USSD_FAULT_LOGGED',
+          severity: 'INFO',
+          details: `Logged ${caseNumber} (${category}, Ward ${ward.ward_number}) via zero-data USSD webhook.`,
+        });
+        return { merged: false, case_number: caseNumber, work_order_id: id, residents_count: 1 };
+      },
+      trackCase: (ref) => {
+        const q = String(ref || '').trim().toUpperCase();
+        const found = getAllEnrichedWorkOrders().find(
+          (o) => (o.case_number && o.case_number.toUpperCase() === q) || o.id.toUpperCase() === q
+        );
+        return found ? toPublicItem(found) : null;
+      },
+      submitVerdict: ({ workOrderId, verdict, phoneNumber: phone }) => {
+        const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(workOrderId);
+        if (!wo) return { ok: false, error: `Work order ${workOrderId} not found.` };
+        if (verdict === 'CONFIRM_FIXED') {
+          db.prepare("UPDATE work_orders SET resident_confirmations = resident_confirmations + 1, resident_qa_status = CASE WHEN resident_disputes > 0 THEN 'DISPUTED' ELSE 'CONFIRMED' END WHERE id = ?").run(wo.id);
+        } else {
+          db.prepare("UPDATE work_orders SET resident_disputes = resident_disputes + 1, resident_qa_status = 'DISPUTED', invoice_status = CASE WHEN invoice_status = 'UNBILLED' THEN 'UNBILLED' ELSE 'BLOCKED_AUDIT' END WHERE id = ?").run(wo.id);
+        }
+        logAudit({
+          workOrderId: wo.id,
+          actor: `USSD Caller (${maskPhonePopia(phone)})`,
+          actorRole: 'SA Carrier USSD Crowd-QA',
+          action: verdict === 'CONFIRM_FIXED' ? 'USSD_QA_CONFIRMED' : 'USSD_QA_DISPUTE_HOLD',
+          severity: verdict === 'CONFIRM_FIXED' ? 'SUCCESS' : 'CRITICAL',
+          details: `Zero-data USSD Crowd-QA verdict: ${verdict} on ${wo.id}.`,
+        });
+        return { ok: true };
+      },
+      verifyCertificate: (certRef) => {
+        const q = String(certRef || '').trim().toUpperCase();
+        const cert = db
+          .prepare('SELECT * FROM certificates WHERE UPPER(cert_number) = ? OR UPPER(work_order_id) = ?')
+          .get(q, q);
+        if (!cert) return { verified: false };
+        const integrity = verifyCertificateIntegrity(cert);
+        return {
+          verified: integrity.valid,
+          cert_number: cert.cert_number,
+          contractor_name: cert.contractor_name,
+          net_payable_zar: cert.net_payable_zar,
+        };
+      },
+    },
+  });
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.send(reply);
 });
 
 app.post('/api/integrations/csd/verify', async (req, res) => {
@@ -489,7 +635,7 @@ app.get('/api/work-orders', (req, res) => {
   res.json({ work_orders: orders });
 });
 
-app.get('/api/work-orders/:id', (req, res) => {
+app.get('/api/work-orders/:id', async (req, res) => {
   const orders = getAllEnrichedWorkOrders();
   const order = orders.find((o) => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Work order not found' });
@@ -511,6 +657,7 @@ app.get('/api/work-orders/:id', (req, res) => {
     .all(req.params.id);
 
   const visualAudit = analyzeWorkOrderVisuals(db, order);
+  visualAudit.gemini_multimodal = await inspectRepairWithGeminiVision({ wo: order, perceptualAudit: visualAudit });
 
   res.json({
     work_order: order,
@@ -522,19 +669,21 @@ app.get('/api/work-orders/:id', (req, res) => {
   });
 });
 
-// AI Visual Fraud & Perceptual Photo Audit Endpoints
-app.get('/api/work-orders/:id/visual-audit', (req, res) => {
+// AI Visual Fraud & Perceptual Photo Audit Endpoints (pHash + Gemini Multimodal Vision)
+app.get('/api/work-orders/:id/visual-audit', async (req, res) => {
   const order = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Work order not found' });
   const visualAudit = analyzeWorkOrderVisuals(db, order);
+  visualAudit.gemini_multimodal = await inspectRepairWithGeminiVision({ wo: order, perceptualAudit: visualAudit });
   res.json({ visual_audit: visualAudit });
 });
 
-app.post('/api/work-orders/:id/visual-audit/run', (req, res) => {
+app.post('/api/work-orders/:id/visual-audit/run', async (req, res) => {
   const order = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Work order not found' });
 
   const visualAudit = analyzeWorkOrderVisuals(db, order);
+  visualAudit.gemini_multimodal = await inspectRepairWithGeminiVision({ wo: order, perceptualAudit: visualAudit });
   db.prepare(`
     UPDATE work_orders
     SET before_phash = ?, after_phash = ?, visual_audit_json = ?
@@ -545,15 +694,15 @@ app.post('/api/work-orders/:id/visual-audit/run', (req, res) => {
     workOrderId: order.id,
     crewId: order.assigned_crew_id,
     actor: req.user?.name || 'AI Visual Forensic Auditor',
-    actorRole: req.user?.title || 'Perceptual Photo & Structural Repair Engine',
+    actorRole: req.user?.title || 'Perceptual Photo & Gemini Vision Engine',
     action: 'AI_VISUAL_AUDIT_EXECUTED',
     severity: visualAudit.verdict === 'VISUAL_FRAUD_DETECTED' ? 'CRITICAL' : 'SUCCESS',
-    details: `Verdict: ${visualAudit.verdict} (Confidence ${visualAudit.visual_confidence_score}/100, Structural Delta ${visualAudit.before_after_change_pct ?? 0}%, EXIF ${visualAudit.surface_metrics.exif_integrity}).`,
+    details: `Verdict: ${visualAudit.verdict} (pHash ${visualAudit.visual_confidence_score}/100, Gemini Grade: ${visualAudit.gemini_multimodal.workmanship_grade}, Delta ${visualAudit.before_after_change_pct ?? 0}%).`,
   });
 
   broadcastLiveEvent('VISUAL_AUDIT_COMPLETED', {
     work_order_id: order.id,
-    summary: `AI Visual Audit on ${order.id}: ${visualAudit.verdict} (${visualAudit.visual_confidence_score}/100)`,
+    summary: `AI Visual + Gemini Audit on ${order.id}: ${visualAudit.verdict} (Grade ${visualAudit.gemini_multimodal.workmanship_grade})`,
   });
 
   res.json({ visual_audit: visualAudit });
@@ -699,8 +848,8 @@ app.get('/api/public/verify-certificate/:certNumber', (req, res) => {
   });
 });
 
-// Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge + Optional Citizen Photo
-app.post('/api/public/report', (req, res) => {
+// Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge + Optional Citizen Photo + POPIA Consent
+app.post('/api/public/report', publicRateLimiter, (req, res) => {
   const {
     category,
     ward_number,
@@ -711,7 +860,14 @@ app.post('/api/public/report', (req, res) => {
     lat,
     lng,
     photo_data_url = null,
+    popia_consent = true,
   } = req.body || {};
+
+  if (popia_consent === false) {
+    return res.status(400).json({
+      error: 'POPIA Act 4 of 2013 Consent is required to process your municipal fault report and contact reference.',
+    });
+  }
 
   if (!category || !DEPARTMENT_BY_CATEGORY[category]) {
     return res.status(400).json({ error: 'Please select Pothole, Water Leak, or Streetlight.' });
@@ -874,7 +1030,7 @@ app.post('/api/public/report', (req, res) => {
 });
 
 // Resident Crowd-QA Verification (Confirm Fixed OR Dispute Poor Workmanship -> Holds Contractor Payout!)
-app.post('/api/public/work-orders/:id/verify-resident', (req, res) => {
+app.post('/api/public/work-orders/:id/verify-resident', publicRateLimiter, (req, res) => {
   const { verdict, resident_name = 'Ward Resident', resident_phone = '', comment = '' } = req.body || {};
   const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
   if (!wo) return res.status(404).json({ error: 'Work order not found' });
@@ -1178,8 +1334,9 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
   const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(crew_id || wo.assigned_crew_id);
   const crewName = crew?.name || 'Field Repair Crew';
 
+  const allowSim = !isProductionLockout();
   let photoAsset;
-  if (simulate_duplicate_hash) {
+  if (allowSim && simulate_duplicate_hash) {
     const existingRef = db.prepare("SELECT after_photo_url, after_hash FROM work_orders WHERE id = 'WO-2026-1003'").get();
     if (existingRef?.after_photo_url) {
       photoAsset = { url: existingRef.after_photo_url, hash: existingRef.after_hash };
@@ -1193,7 +1350,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
       } catch (err) {
         return res.status(400).json({ error: err.message });
       }
-    } else if (simulate_camera) {
+    } else if (allowSim && simulate_camera) {
       const fname = `${wo.id}_${normalizedStage.toLowerCase()}_${Date.now()}.svg`;
       // Cropped/re-shot duplicate copies WO-2026-1003 visual scene with a brand-new HUD/SHA-256 to prove pHash catches SHA-256 evasion!
       const croppedRef = simulate_cropped_duplicate
@@ -2278,7 +2435,44 @@ app.get('/api/reports/export', (_req, res) => {
   res.send(lines.join('\n'));
 });
 
+// Automated AES-256-GCM Encrypted POPIA Database Backups
+app.get('/api/admin/backups', (_req, res) => {
+  res.json({ status: getBackupStatus(), backups: listEncryptedBackups() });
+});
+
+app.post('/api/admin/backup', requirePermission('canApprovePayment'), (req, res) => {
+  try {
+    const manifest = createEncryptedDbBackup(req.user?.name || 'CFO / MFMA Gatekeeper');
+    logAudit({
+      actor: req.user?.name || 'CFO / MFMA Gatekeeper',
+      actorRole: req.user?.title || 'Database Security Custodian',
+      action: 'ENCRYPTED_DB_BACKUP_CREATED',
+      severity: 'SUCCESS',
+      details: `Created AES-256-GCM encrypted backup ${manifest.filename} (${manifest.encrypted_bytes} bytes, SHA-256 ${manifest.encrypted_sha256.slice(0, 14)}…).`,
+    });
+    broadcastLiveEvent('BACKUP_CREATED', {
+      filename: manifest.filename,
+      summary: `AES-256-GCM Encrypted POPIA Backup created (${manifest.filename})`,
+    });
+    res.status(201).json({ backup: manifest, backups: listEncryptedBackups() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/backups/verify', requirePermission('canApprovePayment'), (req, res) => {
+  const { filename } = req.body || {};
+  if (!filename) return res.status(400).json({ error: 'filename is required' });
+  const verification = verifyEncryptedBackup(filename);
+  res.json({ verification });
+});
+
 app.post('/api/admin/reset-demo', (_req, res) => {
+  if (isProductionLockout()) {
+    return res.status(403).json({
+      error: 'Production Lockout Active: Resetting the municipal registry is permanently disabled in production.',
+    });
+  }
   seedDatabase({ forceReset: true });
   res.json({ ok: true, message: 'Demo municipal & SOE dataset reset successfully.' });
 });
