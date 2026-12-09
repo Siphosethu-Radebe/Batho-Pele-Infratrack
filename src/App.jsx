@@ -1,15 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Menu,
+  X,
   RefreshCw,
-  UserCheck,
   Search,
   ShieldCheck,
-  X,
   Lock,
   LogOut,
   Bell,
-  ChevronDown,
   RotateCcw,
+  LayoutDashboard,
+  Award,
+  Users,
+  Smartphone,
+  MessageSquare,
+  Settings,
+  Download,
+  Printer,
+  Play,
 } from 'lucide-react';
 import { api, setAuthSession } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
@@ -17,31 +25,32 @@ import FieldCrewMobile from './components/FieldCrewMobile.jsx';
 import ResidentPortal from './components/ResidentPortal.jsx';
 import CertificateVerifierModal from './components/CertificateVerifierModal.jsx';
 import OfficialLoginModal from './components/OfficialLoginModal.jsx';
+import MayCoBriefModal from './components/MayCoBriefModal.jsx';
 
 export const OFFICIAL_ROLES = [
-  {
-    id: 'CFO_GATEKEEPER',
-    email: 'cfo@sedibeng.gov.za',
-    name: 'M. Nkomo',
-    title: 'CFO (Approves Payments)',
-    canApprovePayment: true,
-    canDispatch: false,
-    badge: 'Finance',
-  },
   {
     id: 'PMU_ENGINEER',
     email: 'pmu@sedibeng.gov.za',
     name: 'Eng. T. Dlamini',
-    title: 'Engineer (Assigns & Verifies)',
+    title: 'Engineer',
     canApprovePayment: true,
     canDispatch: true,
     badge: 'Engineering',
   },
   {
+    id: 'CFO_GATEKEEPER',
+    email: 'cfo@sedibeng.gov.za',
+    name: 'M. Nkomo',
+    title: 'CFO',
+    canApprovePayment: true,
+    canDispatch: false,
+    badge: 'Finance',
+  },
+  {
     id: 'DISPATCH_OFFICER',
     email: 'dispatch@sedibeng.gov.za',
     name: 'L. Maseko',
-    title: 'Dispatcher (Assigns Jobs Only)',
+    title: 'Dispatcher',
     canApprovePayment: false,
     canDispatch: true,
     badge: 'Dispatch',
@@ -50,7 +59,7 @@ export const OFFICIAL_ROLES = [
     id: 'EXEC_MAYOR',
     email: 'mayor@sedibeng.gov.za',
     name: 'Cllr. S. Mahlangu',
-    title: 'Mayor (View Only)',
+    title: 'Mayor',
     canApprovePayment: false,
     canDispatch: false,
     badge: 'Oversight',
@@ -58,7 +67,10 @@ export const OFFICIAL_ROLES = [
 ];
 
 export default function App() {
-  const [mode, setMode] = useState('DASHBOARD'); // DASHBOARD | FIELD | RESIDENT
+  // Clean single-level view controlled from the top-left 3-dash menu
+  const [activeView, setActiveView] = useState('DASHBOARD'); // DASHBOARD | PAYMENTS | CONTRACTORS | FIELD | RESIDENT | ADMIN
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const [activeRoleId, setActiveRoleId] = useState('PMU_ENGINEER');
   const [globalSearch, setGlobalSearch] = useState('');
   const [summary, setSummary] = useState(null);
@@ -68,16 +80,16 @@ export default function App() {
   const [whatsappNotifications, setWhatsappNotifications] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   const [verifierOpen, setVerifierOpen] = useState(false);
   const [verifierQuery, setVerifierQuery] = useState('');
+  const [mayCoBriefOpen, setMayCoBriefOpen] = useState(false);
+  const [startTourSignal, setStartTourSignal] = useState(0);
   const [runtimeConfig, setRuntimeConfig] = useState(null);
   const [lockoutPreview, setLockoutPreview] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [signedInUser, setSignedInUser] = useState(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -96,13 +108,18 @@ export default function App() {
           canApprovePayment: signedInUser.canApprovePayment,
           canDispatch: signedInUser.canDispatch,
         }
-      : OFFICIAL_ROLES.find((r) => r.id === activeRoleId) || OFFICIAL_ROLES[1];
+      : OFFICIAL_ROLES.find((r) => r.id === activeRoleId) || OFFICIAL_ROLES[0];
 
   const openCertificateVerifier = useCallback((certNumber = '') => {
     setVerifierQuery(certNumber || '');
     setVerifierOpen(true);
-    setMenuOpen(false);
+    setDrawerOpen(false);
   }, []);
+
+  const navigate = (viewId) => {
+    setActiveView(viewId);
+    setDrawerOpen(false);
+  };
 
   useEffect(() => {
     try {
@@ -113,7 +130,7 @@ export default function App() {
         setVerifierOpen(true);
       }
     } catch {
-      // Ignore malformed query string
+      // ignore
     }
   }, []);
 
@@ -147,7 +164,7 @@ export default function App() {
         if (res.user) setSignedInUser(res.user);
       }
     } catch {
-      // Demo header fallback
+      // fallback
     }
   };
 
@@ -159,7 +176,7 @@ export default function App() {
     }
     setAuthSession({ token: '' });
     setSignedInUser(null);
-    setMenuOpen(false);
+    setDrawerOpen(false);
     if (effectiveLockout) setLoginModalOpen(true);
   };
 
@@ -169,7 +186,6 @@ export default function App() {
 
   const loadAll = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
-    else setRefreshing(true);
     setError('');
     try {
       const [sumRes, woRes, crewRes, certRes, waRes, auditRes] = await Promise.all([
@@ -187,10 +203,9 @@ export default function App() {
       setWhatsappNotifications(waRes.notifications || []);
       setAuditLogs(auditRes.audit_logs || []);
     } catch (err) {
-      setError(err.message || 'Could not reach the InfraTrack server.');
+      setError(err.message || 'Could not connect to server.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -198,7 +213,6 @@ export default function App() {
     loadAll(true);
   }, [loadAll]);
 
-  // Quiet background live-sync via SSE (updates data & Notification Bell without noisy popups)
   useEffect(() => {
     if (typeof EventSource === 'undefined') return undefined;
     const es = new EventSource('/api/events');
@@ -225,10 +239,8 @@ export default function App() {
   }, [loadAll]);
 
   const handleResetDemo = async () => {
-    setMenuOpen(false);
-    if (!window.confirm('Reset all demo jobs, payments, and alerts back to the starting state?')) {
-      return;
-    }
+    setDrawerOpen(false);
+    if (!window.confirm('Reset all demo jobs and payments back to the starting state?')) return;
     await api.resetDemo();
     await loadAll(false);
   };
@@ -237,80 +249,54 @@ export default function App() {
     e.preventDefault();
     if (!globalSearch.trim()) return;
     if (globalSearch.trim().toUpperCase().startsWith('BP-')) {
-      setMode('RESIDENT');
+      setActiveView('RESIDENT');
     } else {
-      setMode('DASHBOARD');
+      setActiveView('DASHBOARD');
     }
   };
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-[#0F172A]">
-      {/* Clean Single Corporate Header */}
-      <header className="bg-white border-b border-[#DCE3EC] sticky top-0 z-40">
-        <div className="max-w-[1200px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          {/* Brand */}
-          <button
-            type="button"
-            onClick={() => setMode('DASHBOARD')}
-            className="flex items-center gap-3 text-left cursor-pointer"
-          >
-            <img src="/logo.svg" alt="Batho Pele InfraTrack" className="w-10 h-10 object-contain shrink-0" />
-            <div>
-              <div className="font-gov-serif text-lg font-extrabold tracking-tight text-[#003A70] leading-none">
-                BATHO PELE <span className="text-[#0066B3]">INFRATRACK</span>
-              </div>
-              <div className="text-[11px] text-[#64748B] font-medium mt-0.5">
-                Verify Municipal Repairs Before Paying Contractors
-              </div>
-            </div>
-          </button>
+  const isDashboardFamily = ['DASHBOARD', 'PAYMENTS', 'CONTRACTORS', 'ADMIN'].includes(activeView);
 
-          {/* Right Controls: Search + Role + Bell + Menu */}
-          <div className="flex items-center gap-2">
-            <form onSubmit={handleSearch} className="hidden md:flex items-stretch">
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F7F9FC] text-[#0F172A]">
+      {/* Ultra-Clean Single Top Bar with Top-Left 3-Dash Menu */}
+      <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-40">
+        <div className="max-w-[1160px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          {/* Left: 3-Dash Hamburger Menu + Brand */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              className="p-2 -ml-1 rounded-[4px] text-[#003A70] hover:bg-[#EDF4FA] cursor-pointer transition"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('DASHBOARD')}
+              className="flex items-center gap-2.5 text-left cursor-pointer"
+            >
+              <img src="/logo.svg" alt="Batho Pele InfraTrack" className="w-8 h-8 object-contain shrink-0" />
+              <span className="font-gov-serif text-base sm:text-lg font-extrabold tracking-tight text-[#003A70]">
+                Batho Pele <span className="text-[#0066B3]">InfraTrack</span>
+              </span>
+            </button>
+          </div>
+
+          {/* Right: Quiet Search + Bell + Role */}
+          <div className="flex items-center gap-2.5">
+            <form onSubmit={handleSearch} className="hidden md:flex items-center relative">
+              <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 pointer-events-none" />
               <input
                 type="text"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search case or job #..."
-                className="border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs w-44 focus:outline-none focus:bg-white focus:border-[#0066B3]"
+                placeholder="Search job or case..."
+                className="pl-8 pr-3 py-1.5 rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] text-xs w-44 focus:outline-none focus:bg-white focus:border-[#0066B3]"
               />
-              <button
-                type="submit"
-                aria-label="Search"
-                className="bg-[#003A70] hover:bg-[#0066B3] text-white px-2.5 py-1.5 cursor-pointer"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </button>
             </form>
-
-            {/* Role Switcher (Demo) or Signed-In User (Production) */}
-            {effectiveLockout ? (
-              <button
-                type="button"
-                onClick={() => setLoginModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4FA] border border-[#C8DDF0] text-[#003A70] text-xs font-bold cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                {signedInUser ? signedInUser.name : 'Sign In'}
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#DCE3EC] px-2 py-1 text-xs">
-                <UserCheck className="w-3.5 h-3.5 text-[#0066B3] shrink-0 hidden sm:block" />
-                <select
-                  aria-label="Active Role"
-                  value={activeRoleId}
-                  onChange={(e) => handleRoleSwitch(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-[#0F172A] focus:outline-none cursor-pointer"
-                >
-                  {OFFICIAL_ROLES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} — {r.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             {/* Notification Bell */}
             <div className="relative">
@@ -318,34 +304,31 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setNotifOpen((v) => !v);
-                  setMenuOpen(false);
                   setUnreadCount(0);
                 }}
-                aria-label="Live Activity Notifications"
-                className="relative p-2 bg-[#F8FAFC] hover:bg-[#EDF4FA] border border-[#DCE3EC] text-[#003A70] cursor-pointer"
+                aria-label="Notifications"
+                className="relative p-2 rounded-[4px] text-[#475569] hover:text-[#003A70] hover:bg-[#EDF4FA] cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#C81E1E] text-white text-[9px] font-bold flex items-center justify-center">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#C81E1E]" />
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-1.5 w-80 bg-white border border-[#DCE3EC] shadow-xl z-50 text-xs">
-                  <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[#DCE3EC] flex items-center justify-between font-bold text-[#003A70]">
-                    <span>Recent Activity</span>
-                    <button type="button" onClick={() => setNotifOpen(false)} className="cursor-pointer text-slate-400 hover:text-slate-700">
+                <div className="absolute right-0 mt-2 w-72 bg-white border border-[#DCE3EC] rounded-[4px] shadow-xl z-50 text-xs">
+                  <div className="px-3 py-2 border-b border-[#E2E8F0] flex items-center justify-between font-bold text-[#003A70]">
+                    <span>Activity</span>
+                    <button type="button" onClick={() => setNotifOpen(false)} className="cursor-pointer text-slate-400">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
                     {notifications.length === 0 ? (
-                      <div className="p-4 text-center text-slate-500">No new activity yet.</div>
+                      <div className="p-4 text-center text-slate-400">All quiet for now.</div>
                     ) : (
                       notifications.map((n) => (
                         <div key={n.id} className="p-3">
-                          <div className="font-medium text-slate-800">{n.text}</div>
+                          <div className="text-slate-700">{n.text}</div>
                           <div className="text-[10px] font-mono text-slate-400 mt-0.5">{n.at}</div>
                         </div>
                       ))
@@ -355,131 +338,236 @@ export default function App() {
               )}
             </div>
 
-            {/* Clean More Menu (Sign In, Verify Certificate, Refresh, Production Mode, Reset) */}
-            <div className="relative">
+            {/* Clean Role Pill / Sign In */}
+            {effectiveLockout ? (
+              <button
+                type="button"
+                onClick={() => setLoginModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#003A70] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                {signedInUser ? signedInUser.name : 'Sign In'}
+              </button>
+            ) : (
+              <select
+                aria-label="Active Role"
+                value={activeRoleId}
+                onChange={(e) => handleRoleSwitch(e.target.value)}
+                className="rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0066B3] cursor-pointer"
+              >
+                {OFFICIAL_ROLES.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.title})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Slide-Out Left Drawer (Triggered by Top-Left 3-Dash Button) */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px]"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-white h-full shadow-2xl border-r border-[#DCE3EC] flex flex-col">
+            <div className="h-16 px-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <img src="/logo.svg" alt="Logo" className="w-7 h-7 object-contain" />
+                <span className="font-gov-serif text-sm font-extrabold text-[#003A70]">
+                  Batho Pele InfraTrack
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close navigation menu"
+                className="p-1.5 rounded-[4px] text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-5 text-sm">
+              {/* Section 1: Municipal Office */}
+              <div className="space-y-1">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                  Municipal Office
+                </div>
+                {[
+                  { id: 'DASHBOARD', label: 'Dashboard & Jobs', icon: LayoutDashboard },
+                  { id: 'PAYMENTS', label: `Payments (${certificates.length})`, icon: Award },
+                  { id: 'CONTRACTORS', label: `Contractors (${crews.length})`, icon: Users },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(item.id)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[4px] text-xs font-bold cursor-pointer transition ${
+                        active
+                          ? 'bg-[#003A70] text-white'
+                          : 'text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Section 2: Field & Public Apps */}
+              <div className="space-y-1">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                  Field &amp; Citizens
+                </div>
+                {[
+                  { id: 'FIELD', label: 'Contractor Field App', icon: Smartphone },
+                  { id: 'RESIDENT', label: 'Citizen Portal', icon: MessageSquare },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(item.id)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[4px] text-xs font-bold cursor-pointer transition ${
+                        active
+                          ? 'bg-[#003A70] text-white'
+                          : 'text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Section 3: Tools & Admin */}
+              <div className="space-y-1">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                  Tools &amp; Admin
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('ADMIN')}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[4px] text-xs font-bold cursor-pointer transition ${
+                    activeView === 'ADMIN'
+                      ? 'bg-[#003A70] text-white'
+                      : 'text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70]'
+                  }`}
+                >
+                  <Settings className="w-4 h-4 shrink-0" />
+                  Admin, Security &amp; ERP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openCertificateVerifier('')}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] text-xs font-semibold text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70] cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  Verify a Certificate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setActiveView('DASHBOARD');
+                    setStartTourSignal((n) => n + 1);
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] text-xs font-semibold text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70] cursor-pointer"
+                >
+                  <Play className="w-4 h-4 shrink-0" />
+                  Guided 60-Sec Tour
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setMayCoBriefOpen(true);
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] text-xs font-semibold text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70] cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 shrink-0" />
+                  Print Executive Brief
+                </button>
+                <a
+                  href="/api/certificates/export-batch"
+                  download
+                  onClick={() => setDrawerOpen(false)}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] text-xs font-semibold text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70]"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  Download Payout CSV
+                </a>
+              </div>
+            </div>
+
+            {/* Bottom Account & System Controls */}
+            <div className="p-3 border-t border-[#E2E8F0] space-y-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
-                  setMenuOpen((v) => !v);
-                  setNotifOpen(false);
+                  setDrawerOpen(false);
+                  setLoginModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EDF4FA] border border-[#DCE3EC] text-[#003A70] text-xs font-bold cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[4px] font-semibold text-[#003A70] hover:bg-[#EDF4FA] cursor-pointer"
               >
-                Menu
-                <ChevronDown className="w-3.5 h-3.5" />
+                <Lock className="w-4 h-4" /> Official Sign-In / SSO
               </button>
-              {menuOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 bg-white border border-[#DCE3EC] shadow-xl z-50 py-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => openCertificateVerifier('')}
-                    className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-[#003A70] cursor-pointer"
-                  >
-                    <ShieldCheck className="w-4 h-4" /> Verify a Certificate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setLoginModalOpen(true);
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
-                  >
-                    <Lock className="w-4 h-4" /> Official Sign-In / SSO
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      loadAll(false);
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh Data
-                  </button>
-                  {!serverLockout && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLockoutPreview((v) => !v);
-                        setMenuOpen(false);
-                      }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-slate-700 cursor-pointer border-t border-slate-100"
-                    >
-                      <Lock className="w-4 h-4 text-[#C81E1E]" />
-                      {lockoutPreview ? 'Exit Production Lockout' : 'Test Production Lockout'}
-                    </button>
-                  )}
-                  {!effectiveLockout && (
-                    <button
-                      type="button"
-                      onClick={handleResetDemo}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#FEF2F2] flex items-center gap-2 font-semibold text-[#991B1B] cursor-pointer"
-                    >
-                      <RotateCcw className="w-4 h-4" /> Reset Demo Data
-                    </button>
-                  )}
-                  {signedInUser && (
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#FEF2F2] flex items-center gap-2 font-semibold text-[#991B1B] cursor-pointer border-t border-slate-100"
-                    >
-                      <LogOut className="w-4 h-4" /> Sign Out
-                    </button>
-                  )}
-                </div>
+              {!serverLockout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLockoutPreview((v) => !v);
+                    setDrawerOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[4px] font-semibold text-[#475569] hover:bg-slate-100 cursor-pointer"
+                >
+                  <Lock className="w-4 h-4 text-[#C81E1E]" />
+                  {lockoutPreview ? 'Exit Production Lockout' : 'Test Production Lockout'}
+                </button>
+              )}
+              {!effectiveLockout && (
+                <button
+                  type="button"
+                  onClick={handleResetDemo}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[4px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" /> Reset Demo Data
+                </button>
+              )}
+              {signedInUser && (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[4px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" /> Sign Out
+                </button>
               )}
             </div>
-          </div>
+          </aside>
         </div>
+      )}
 
-        {/* Clean 3-Portal Navigation Bar */}
-        <nav className="bg-[#003A70] text-white">
-          <div className="max-w-[1200px] mx-auto px-4 flex items-center justify-between gap-2 overflow-x-auto">
-            <div className="flex items-stretch">
-              {[
-                { id: 'DASHBOARD', label: '1. Municipal Office', sub: 'Verify & Pay' },
-                { id: 'FIELD', label: '2. Contractor App', sub: 'Take Live Proof' },
-                { id: 'RESIDENT', label: '3. Citizens', sub: 'Report & Track' },
-              ].map((item) => {
-                const active = mode === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setMode(item.id)}
-                    className={`px-4 sm:px-6 py-3 text-xs sm:text-sm font-bold transition cursor-pointer whitespace-nowrap border-b-3 ${
-                      active
-                        ? 'bg-[#0066B3] text-white border-white'
-                        : 'text-[#D6E6F5] border-transparent hover:bg-[#004C8C] hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                    <span className="hidden sm:inline font-normal text-[11px] opacity-80 ml-1.5">
-                      ({item.sub})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <span className="hidden lg:inline text-[11px] text-[#B8D4EE] font-medium whitespace-nowrap">
-              Anti-Corruption Hotline: <b className="text-white">0800 701 701</b>
-            </span>
-          </div>
-        </nav>
-      </header>
-
-      {/* Main Content Container */}
-      <main id="main-content" className="flex-1 max-w-[1200px] w-full mx-auto px-4 py-6">
+      {/* Clean Spacious Main Area */}
+      <main id="main-content" className="flex-1 max-w-[1160px] w-full mx-auto px-4 py-7">
         {error && (
-          <div className="mb-4 p-3.5 bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs flex items-center justify-between">
+          <div className="mb-5 p-3.5 bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs flex items-center justify-between rounded-[4px]">
             <span className="font-semibold">{error}</span>
             <button
               type="button"
               onClick={() => loadAll(false)}
-              className="px-3 py-1 bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
+              className="px-3 py-1 bg-[#B91C1C] text-white text-xs font-bold cursor-pointer rounded-[2px]"
             >
               Retry
             </button>
@@ -487,12 +575,15 @@ export default function App() {
         )}
 
         {loading ? (
-          <div className="py-24 text-center space-y-2 bg-white border border-[#DCE3EC]">
+          <div className="py-28 text-center space-y-2">
             <RefreshCw className="w-6 h-6 text-[#0066B3] animate-spin mx-auto" />
-            <p className="text-sm font-semibold text-[#475569]">Loading Batho Pele InfraTrack...</p>
+            <p className="text-sm text-[#64748B]">Loading...</p>
           </div>
-        ) : mode === 'DASHBOARD' ? (
+        ) : isDashboardFamily ? (
           <ExecutiveDashboard
+            activeSection={activeView}
+            onChangeSection={setActiveView}
+            startTourSignal={startTourSignal}
             summary={summary}
             workOrders={workOrders}
             crews={crews}
@@ -505,7 +596,7 @@ export default function App() {
             onOpenVerifier={openCertificateVerifier}
             onCloseVerifier={() => setVerifierOpen(false)}
           />
-        ) : mode === 'FIELD' ? (
+        ) : activeView === 'FIELD' ? (
           <FieldCrewMobile
             workOrders={workOrders}
             crews={crews}
@@ -521,24 +612,19 @@ export default function App() {
         )}
       </main>
 
-      {/* Simple, Calm Footer */}
-      <footer className="mt-10 bg-[#003A70] text-[#BFD6EC] text-xs">
-        <div className="sa-flag-ribbon" />
-        <div className="max-w-[1200px] mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div>
-            <b className="text-white">Batho Pele InfraTrack</b> • Verified Municipal &amp; SOE Infrastructure Delivery
-          </div>
-          <div className="text-[11px]">
-            MFMA Compliant • POPIA Protected • Anti-Corruption Hotline: <b className="text-white">0800 701 701</b>
-          </div>
-        </div>
-      </footer>
-
       {/* Modals */}
       <CertificateVerifierModal
         open={verifierOpen}
         initialQuery={verifierQuery}
         onClose={() => setVerifierOpen(false)}
+      />
+
+      <MayCoBriefModal
+        open={mayCoBriefOpen}
+        onClose={() => setMayCoBriefOpen(false)}
+        summary={summary}
+        crews={crews}
+        certificates={certificates}
       />
 
       <OfficialLoginModal

@@ -303,23 +303,20 @@ export default function MunicipalMap({
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'ALL', label: 'All' },
-            { id: 'POTHOLE', label: 'Potholes' },
-            { id: 'WATER_LEAK', label: 'Water' },
-            { id: 'STREETLIGHT', label: 'Lights' },
-            { id: 'FRAUD', label: 'Blocked Fraud', danger: true },
+            { id: 'FRAUD', label: 'Blocked Only', danger: true },
           ].map((btn) => (
             <button
               key={btn.id}
               type="button"
               onClick={() => setCategoryFilter(btn.id)}
-              className={`px-2.5 py-1 text-xs font-bold transition cursor-pointer border ${
+              className={`px-2.5 py-1 text-xs font-bold transition cursor-pointer border rounded-[4px] ${
                 categoryFilter === btn.id
                   ? btn.danger
                     ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
                     : 'bg-[#003A70] text-white border-[#003A70]'
                   : btn.danger
-                  ? 'bg-[#FEF2F2] text-[#C81E1E] hover:bg-[#FADDDD] border-[#FECACA]'
-                  : 'bg-white text-[#333333] hover:bg-[#EDF4FA] border-[#DCE3EC]'
+                  ? 'bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]'
+                  : 'bg-white text-[#333333] border-[#DCE3EC]'
               }`}
             >
               {btn.label}
@@ -329,49 +326,21 @@ export default function MunicipalMap({
           <button
             type="button"
             onClick={() => setMapStyle((s) => (s === 'STREET' ? 'SATELLITE' : 'STREET'))}
-            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
+            className={`px-2.5 py-1 rounded-[4px] text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
               mapStyle === 'SATELLITE'
                 ? 'bg-[#003A70] text-white border-[#003A70]'
                 : 'bg-white text-[#003A70] hover:bg-[#EDF4FA] border-[#C8DDF0]'
             }`}
-            title="Toggle High-Resolution Satellite Aerial Imagery"
           >
             <Satellite className="w-3.5 h-3.5" />
-            {mapStyle === 'SATELLITE' ? 'Satellite ON' : 'Satellite'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHotspots((v) => !v)}
-            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
-              showHotspots
-                ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
-                : 'bg-white text-[#374151] hover:bg-[#FEF2F2] border-[#DCE3EC]'
-            }`}
-            title="Toggle Citizen Impact & SLA Risk Hotspots"
-          >
-            <Flame className="w-3.5 h-3.5" />
-            Hotspots
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowFleet((v) => !v)}
-            className={`px-2.5 py-1 rounded-[2px] text-xs font-semibold flex items-center gap-1 transition cursor-pointer border ${
-              showFleet
-                ? 'bg-[#EDF4FA] text-[#003A70] border-[#C8DDF0]'
-                : 'bg-white text-slate-500 border-slate-200'
-            }`}
-          >
-            <Truck className="w-3.5 h-3.5" />
-            Contractors
+            {mapStyle === 'SATELLITE' ? 'Satellite' : 'Map'}
           </button>
 
           <button
             type="button"
             onClick={handleResetView}
-            title="Reset District View"
-            className="p-1.5 rounded-md bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer"
+            title="Reset Map View"
+            className="p-1.5 rounded-[4px] bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer"
           >
             <Crosshair className="w-3.5 h-3.5" />
           </button>
