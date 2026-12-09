@@ -24,6 +24,7 @@ import {
   formatDateTime,
 } from '../api.js';
 import BeforeAfterSlider from './BeforeAfterSlider.jsx';
+import VisualForensicPanel from './VisualForensicPanel.jsx';
 
 export default function VerificationModal({
   workOrderId,
@@ -346,13 +347,26 @@ export default function VerificationModal({
                 </div>
               )}
 
-              {/* Interactive 4D Before / After Wipe Comparison Slider */}
+              {/* Interactive Before / After Wipe Comparison Slider */}
               {wo.before_photo_url && wo.after_photo_url && (
                 <BeforeAfterSlider
                   beforeUrl={wo.before_photo_url}
                   afterUrl={wo.after_photo_url}
                   beforeLabel={`BEFORE (${wo.before_distance_m ?? 0}m GPS)`}
                   afterLabel={`AFTER (${wo.after_distance_m ?? 0}m GPS)`}
+                />
+              )}
+
+              {/* AI Visual Fraud & Perceptual Photo Auditor (Live Canvas Pixel-Diff + 64-Bit pHash) */}
+              {(wo.before_photo_url || wo.after_photo_url) && (
+                <VisualForensicPanel
+                  workOrderId={wo.id}
+                  beforeUrl={wo.before_photo_url}
+                  afterUrl={wo.after_photo_url}
+                  initialAudit={data?.visual_audit || null}
+                  onAuditUpdated={(nextAudit) =>
+                    setData((prev) => (prev ? { ...prev, visual_audit: nextAudit } : prev))
+                  }
                 />
               )}
 

@@ -52,6 +52,8 @@ export const api = {
   autoDispatchCrew: (id) =>
     request(`/work-orders/${id}/auto-dispatch`, { method: 'POST' }),
   getForensicDossier: (id) => request(`/work-orders/${id}/forensic-dossier`),
+  getVisualAudit: (id) => request(`/work-orders/${id}/visual-audit`),
+  runVisualAudit: (id) => request(`/work-orders/${id}/visual-audit/run`, { method: 'POST' }),
   verifyPublicCertificate: (certNumber) =>
     request(`/public/verify-certificate/${encodeURIComponent(String(certNumber || '').trim())}`),
   updateRetentionStatus: (certNumber, payload) =>

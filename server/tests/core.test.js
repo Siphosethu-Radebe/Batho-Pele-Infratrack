@@ -17,6 +17,12 @@ import {
 import { parseInboundResidentWhatsApp } from '../integrations/whatsappCloud.js';
 import { verifyCsdSupplier } from '../integrations/csdClient.js';
 import { verifyAuditChain } from '../db.js';
+import {
+  computePerceptualHash,
+  hammingDistance64,
+  detectMetadataTampering,
+  analyzeWorkOrderVisuals,
+} from '../visionAudit.js';
 
 function createTempDb() {
   const mem = new DatabaseSync(':memory:');
@@ -243,4 +249,90 @@ test('AGSA Hash-Chained Audit Ledger verifies cryptographic chain integrity with
   assert.equal(report.intact, true);
   assert.equal(report.broken_at_id, null);
   assert.equal(report.verified_entries, report.total_entries);
+});
+
+test('AI Visual Auditor catches cropped/re-shot recycled photos via 64-bit pHash even when SHA-256 differs', () => {
+  const mem = new DatabaseSync(':memory:');
+  mem.exec(`
+    CREATE TABLE work_orders (
+      id TEXT PRIMARY KEY,
+      street_address TEXT,
+      client_entity TEXT,
+      before_hash TEXT,
+      after_hash TEXT,
+      before_phash TEXT,
+      after_phash TEXT,
+      before_photo_url TEXT,
+      after_photo_url TEXT
+    );
+  `);
+
+  const originalSceneSvg = `<svg><rect x="0" y="0" width="800" height="520" fill="#475569"/><rect x="235" y="220" width="355" height="190" fill="#18181b"/><text>OLD JOB 1003</text></svg>`;
+  // Slightly altered text + 2px shift -> completely different SHA-256, identical quantized perceptual geometry!
+  const croppedSpoofSvg = `<svg><rect x="0" y="0" width="800" height="520" fill="#475569"/><rect x="236" y="221" width="356" height="190" fill="#18181b"/><text>NEW FAKE JOB 9999</text></svg>`;
+
+  const origPhash = computePerceptualHash(originalSceneSvg);
+  const spoofPhash = computePerceptualHash(croppedSpoofSvg);
+  assert.ok(hammingDistance64(origPhash, spoofPhash) <= 10);
+
+  mem
+    .prepare(
+      'INSERT INTO work_orders (id, street_address, client_entity, before_hash, after_hash, before_phash, after_phash) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )
+    .run('WO-2026-1003', 'Voortrekker St', 'SANRAL', 'sha_b1', 'sha_a1', '1111222233334444', origPhash);
+
+  const audit = analyzeWorkOrderVisuals(mem, {
+    id: 'WO-2026-9999',
+    before_hash: 'sha_b_new',
+    after_hash: 'sha_a_different',
+    before_phash: 'aaaa5555cccc3333',
+    after_phash: spoofPhash,
+  });
+
+  assert.equal(audit.verdict, 'VISUAL_FRAUD_DETECTED');
+  assert.ok(audit.flags.some((f) => f.code === 'PERCEPTUAL_DUPLICATE_RECYCLED'));
+  assert.equal(audit.closest_cross_job_match.work_order_id, 'WO-2026-1003');
+  assert.equal(audit.closest_cross_job_match.exact_sha256_match, false);
+});
+
+test('AI Visual Auditor flags unfixed Before=After fakes and detects Photoshop/AI editor metadata', () => {
+  const mem = new DatabaseSync(':memory:');
+  mem.exec(`
+    CREATE TABLE work_orders (
+      id TEXT PRIMARY KEY,
+      street_address TEXT,
+      client_entity TEXT,
+      before_hash TEXT,
+      after_hash TEXT,
+      before_phash TEXT,
+      after_phash TEXT,
+      before_photo_url TEXT,
+      after_photo_url TEXT
+    );
+  `);
+
+  const unfixedAudit = analyzeWorkOrderVisuals(
+    mem,
+    {
+      id: 'WO-2026-8888',
+      before_phash: 'a5a5c3c3f0f01234',
+      after_phash: 'a5a5c3c3f0f01234',
+    },
+    {
+      afterMeta: detectMetadataTampering(Buffer.from('JPEG...Adobe Photoshop 2026...data')),
+    }
+  );
+
+  assert.equal(unfixedAudit.verdict, 'VISUAL_FRAUD_DETECTED');
+  assert.ok(unfixedAudit.flags.some((f) => f.code === 'NO_VISUAL_REPAIR_DETECTED'));
+  assert.ok(unfixedAudit.flags.some((f) => f.code === 'IMAGE_MANIPULATION_METADATA'));
+
+  const cleanAudit = analyzeWorkOrderVisuals(mem, {
+    id: 'WO-2026-7777',
+    before_phash: '00000000ffffffff',
+    after_phash: 'ffffffff00000000',
+  });
+  assert.equal(cleanAudit.verdict, 'VERIFIED_REPAIR_CONFIRMED');
+  assert.equal(cleanAudit.flags.length, 0);
+  assert.ok(cleanAudit.before_after_change_pct >= 50);
 });

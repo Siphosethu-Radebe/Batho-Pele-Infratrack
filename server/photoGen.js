@@ -11,91 +11,123 @@ function escapeXml(str = '') {
     .replace(/"/g, '&quot;');
 }
 
-function renderScene(category, stage) {
+function seedOffset(seedStr = '') {
+  let h = 2166136261;
+  const s = String(seedStr || 'WO');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const u = h >>> 0;
+  return {
+    dx: ((u % 9) - 4) * 18,
+    dy: (((u >> 5) % 7) - 3) * 12,
+    scale: 0.88 + ((u >> 10) % 5) * 0.06,
+    variant: (u >> 14) % 3,
+  };
+}
+
+function renderScene(category, stage, sceneSeed = '') {
+  const { dx, dy, scale, variant } = seedOffset(sceneSeed);
+  const roadShade = ['#475569', '#3f4d63', '#4b5563'][variant];
+  const curbShade = ['#cbd5e1', '#d1d5db', '#e2e8f0'][variant];
+
   if (category === 'POTHOLE') {
+    const cx = Math.round(420 + dx);
+    const cy = Math.round(315 + dy);
+    const rx = Math.round(160 * scale);
+    const ry = Math.round(74 * scale);
+    const coneX = Math.round(150 + dx * 0.6);
+
     if (stage === 'BEFORE') {
       return `
-        <rect x="0" y="0" width="800" height="520" fill="#475569"/>
+        <rect x="0" y="0" width="800" height="520" fill="${roadShade}"/>
         <rect x="0" y="0" width="800" height="95" fill="#94a3b8"/>
-        <rect x="0" y="90" width="800" height="16" fill="#cbd5e1"/>
+        <rect x="0" y="90" width="800" height="16" fill="${curbShade}"/>
         <!-- Road surface texture lines -->
         <line x1="0" y1="260" x2="800" y2="260" stroke="#fbbf24" stroke-width="8" stroke-dasharray="48 34" opacity="0.85"/>
         <!-- Deep crater pothole -->
-        <ellipse cx="420" cy="315" rx="165" ry="78" fill="#1e293b"/>
-        <ellipse cx="426" cy="322" rx="142" ry="62" fill="#334155"/>
-        <ellipse cx="430" cy="330" rx="108" ry="44" fill="#6b4f35"/>
-        <ellipse cx="445" cy="338" rx="68" ry="26" fill="#1d4ed8" opacity="0.45"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#1e293b"/>
+        <ellipse cx="${cx + 6}" cy="${cy + 7}" rx="${Math.round(rx * 0.85)}" ry="${Math.round(ry * 0.8)}" fill="#334155"/>
+        <ellipse cx="${cx + 10}" cy="${cy + 14}" rx="${Math.round(rx * 0.65)}" ry="${Math.round(ry * 0.56)}" fill="#6b4f35"/>
+        <ellipse cx="${cx + 22}" cy="${cy + 20}" rx="${Math.round(rx * 0.42)}" ry="${Math.round(ry * 0.34)}" fill="#1d4ed8" opacity="0.45"/>
         <!-- Cracks radiating -->
-        <path d="M265 290 L215 265 M575 305 L635 280 M355 385 L310 430 M495 385 L540 425" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+        <path d="M${cx - rx} ${cy - 20} L${cx - rx - 48} ${cy - 45} M${cx + rx} ${cy - 10} L${cx + rx + 58} ${cy - 32} M${cx - 65} ${cy + ry} L${cx - 110} ${cy + ry + 42} M${cx + 75} ${cy + ry} L${cx + 120} ${cy + ry + 38}" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
         <!-- Safety cone -->
-        <polygon points="150,245 128,335 172,335" fill="#f97316"/>
-        <rect x="137" y="280" width="26" height="12" fill="#f8fafc"/>
-        <rect x="118" y="335" width="64" height="10" rx="3" fill="#1e293b"/>
+        <polygon points="${coneX},245 ${coneX - 22},335 ${coneX + 22},335" fill="#f97316"/>
+        <rect x="${coneX - 13}" y="280" width="26" height="12" fill="#f8fafc"/>
+        <rect x="${coneX - 32}" y="335" width="64" height="10" rx="3" fill="#1e293b"/>
       `;
     }
+    const patchX = Math.round(235 + dx);
+    const patchY = Math.round(220 + dy);
+    const patchW = Math.round(355 * scale);
     return `
-      <rect x="0" y="0" width="800" height="520" fill="#475569"/>
+      <rect x="0" y="0" width="800" height="520" fill="${roadShade}"/>
       <rect x="0" y="0" width="800" height="95" fill="#94a3b8"/>
-      <rect x="0" y="90" width="800" height="16" fill="#cbd5e1"/>
+      <rect x="0" y="90" width="800" height="16" fill="${curbShade}"/>
       <line x1="0" y1="260" x2="800" y2="260" stroke="#fbbf24" stroke-width="8" stroke-dasharray="48 34" opacity="0.85"/>
       <!-- Fresh compacted hot-mix asphalt patch -->
-      <rect x="235" y="220" width="365" height="190" rx="10" fill="#18181b" stroke="#09090b" stroke-width="4"/>
-      <rect x="247" y="232" width="341" height="166" rx="6" fill="#27272a"/>
-      <line x1="255" y1="260" x2="585" y2="260" stroke="#facc15" stroke-width="8" stroke-dasharray="48 34"/>
+      <rect x="${patchX}" y="${patchY}" width="${patchW}" height="190" rx="10" fill="#18181b" stroke="#09090b" stroke-width="4"/>
+      <rect x="${patchX + 12}" y="${patchY + 12}" width="${patchW - 24}" height="166" rx="6" fill="#27272a"/>
+      <line x1="${patchX + 20}" y1="260" x2="${patchX + patchW - 20}" y2="260" stroke="#facc15" stroke-width="8" stroke-dasharray="48 34"/>
       <!-- Compacted surface grain -->
-      <circle cx="310" cy="310" r="3" fill="#52525b"/><circle cx="370" cy="340" r="2.5" fill="#52525b"/>
-      <circle cx="460" cy="295" r="3" fill="#52525b"/><circle cx="520" cy="355" r="2.5" fill="#52525b"/>
+      <circle cx="${patchX + 75}" cy="${patchY + 90}" r="3" fill="#52525b"/><circle cx="${patchX + 135}" cy="${patchY + 120}" r="2.5" fill="#52525b"/>
+      <circle cx="${patchX + 225}" cy="${patchY + 75}" r="3" fill="#52525b"/><circle cx="${patchX + 285}" cy="${patchY + 135}" r="2.5" fill="#52525b"/>
       <!-- QA paint tick -->
-      <path d="M530 355 L546 371 L574 338" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${patchX + patchW - 70} ${patchY + 135} L${patchX + patchW - 54} ${patchY + 151} L${patchX + patchW - 26} ${patchY + 118}" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
     `;
   }
 
   if (category === 'WATER_LEAK') {
+    const cx = Math.round(400 + dx);
+    const cy = Math.round(335 + dy);
     if (stage === 'BEFORE') {
       return `
         <rect x="0" y="0" width="800" height="520" fill="#64748b"/>
         <rect x="0" y="0" width="800" height="175" fill="#78716c"/>
-        <rect x="0" y="175" width="800" height="22" fill="#cbd5e1"/>
+        <rect x="0" y="175" width="800" height="22" fill="${curbShade}"/>
         <!-- Flooded trench and burst pipe -->
-        <ellipse cx="400" cy="335" rx="280" ry="95" fill="#0284c7" opacity="0.65"/>
-        <ellipse cx="395" cy="320" rx="190" ry="62" fill="#38bdf8" opacity="0.7"/>
-        <rect x="220" y="295" width="360" height="32" rx="6" fill="#334155"/>
+        <ellipse cx="${cx}" cy="${cy}" rx="${Math.round(270 * scale)}" ry="95" fill="#0284c7" opacity="0.65"/>
+        <ellipse cx="${cx - 5}" cy="${cy - 15}" rx="${Math.round(185 * scale)}" ry="62" fill="#38bdf8" opacity="0.7"/>
+        <rect x="${cx - 180}" y="${cy - 40}" width="360" height="32" rx="6" fill="#334155"/>
         <!-- Water jet spray -->
-        <path d="M398 295 Q365 210 315 165 M402 295 Q405 185 405 135 M406 295 Q445 215 495 170" stroke="#e0f2fe" stroke-width="9" fill="none" stroke-linecap="round"/>
-        <circle cx="402" cy="295" r="16" fill="#bae6fd"/>
+        <path d="M${cx - 2} ${cy - 40} Q${cx - 35} ${cy - 125} ${cx - 85} ${cy - 170} M${cx + 2} ${cy - 40} Q${cx + 5} ${cy - 150} ${cx + 5} ${cy - 200} M${cx + 6} ${cy - 40} Q${cx + 45} ${cy - 120} ${cx + 95} ${cy - 165}" stroke="#e0f2fe" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <circle cx="${cx + 2}" cy="${cy - 40}" r="16" fill="#bae6fd"/>
         <!-- Barrier tape -->
-        <line x1="90" y1="215" x2="710" y2="215" stroke="#ef4444" stroke-width="10" stroke-dasharray="28 20"/>
+        <line x1="90" y1="${215 + Math.round(dy * 0.4)}" x2="710" y2="${215 + Math.round(dy * 0.4)}" stroke="#ef4444" stroke-width="10" stroke-dasharray="28 20"/>
       `;
     }
     return `
       <rect x="0" y="0" width="800" height="520" fill="#64748b"/>
       <rect x="0" y="0" width="800" height="175" fill="#78716c"/>
-      <rect x="0" y="175" width="800" height="22" fill="#cbd5e1"/>
+      <rect x="0" y="175" width="800" height="22" fill="${curbShade}"/>
       <!-- Dry excavated trench with new brass/HDPE coupling -->
-      <rect x="175" y="245" width="450" height="140" rx="12" fill="#57534e" stroke="#44403c" stroke-width="4"/>
-      <rect x="195" y="296" width="410" height="34" rx="6" fill="#1e293b"/>
+      <rect x="${cx - 225}" y="${cy - 90}" width="450" height="140" rx="12" fill="#57534e" stroke="#44403c" stroke-width="4"/>
+      <rect x="${cx - 205}" y="${cy - 39}" width="410" height="34" rx="6" fill="#1e293b"/>
       <!-- Brand new stainless/blue Cascade repair clamp -->
-      <rect x="335" y="286" width="130" height="54" rx="8" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="3"/>
-      <circle cx="360" cy="300" r="5" fill="#e2e8f0"/><circle cx="440" cy="300" r="5" fill="#e2e8f0"/>
-      <circle cx="360" cy="326" r="5" fill="#e2e8f0"/><circle cx="440" cy="326" r="5" fill="#e2e8f0"/>
+      <rect x="${cx - 65}" y="${cy - 49}" width="130" height="54" rx="8" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="3"/>
+      <circle cx="${cx - 40}" cy="${cy - 35}" r="5" fill="#e2e8f0"/><circle cx="${cx + 40}" cy="${cy - 35}" r="5" fill="#e2e8f0"/>
+      <circle cx="${cx - 40}" cy="${cy - 9}" r="5" fill="#e2e8f0"/><circle cx="${cx + 40}" cy="${cy - 9}" r="5" fill="#e2e8f0"/>
       <!-- Pressure gauge reading OK -->
-      <circle cx="655" cy="265" r="32" fill="#0f172a" stroke="#10b981" stroke-width="4"/>
-      <text x="655" y="270" text-anchor="middle" fill="#10b981" font-family="monospace" font-size="14" font-weight="bold">4.2 BAR</text>
+      <circle cx="${Math.min(720, cx + 255)}" cy="${cy - 70}" r="32" fill="#0f172a" stroke="#10b981" stroke-width="4"/>
+      <text x="${Math.min(720, cx + 255)}" y="${cy - 65}" text-anchor="middle" fill="#10b981" font-family="monospace" font-size="14" font-weight="bold">4.2 BAR</text>
     `;
   }
 
   // STREETLIGHT
+  const poleX = Math.round(392 + dx);
   if (stage === 'BEFORE') {
     return `
       <rect x="0" y="0" width="800" height="520" fill="#0f172a"/>
       <rect x="0" y="380" width="800" height="140" fill="#1e293b"/>
       <!-- Streetlight pole dark / broken luminaire -->
-      <rect x="392" y="110" width="18" height="310" fill="#475569"/>
-      <path d="M402 120 Q412 86 485 92" fill="none" stroke="#64748b" stroke-width="12" stroke-linecap="round"/>
+      <rect x="${poleX}" y="110" width="18" height="310" fill="#475569"/>
+      <path d="M${poleX + 10} 120 Q${poleX + 20} 86 ${poleX + 93} 92" fill="none" stroke="#64748b" stroke-width="12" stroke-linecap="round"/>
       <!-- Dark broken head -->
-      <rect x="468" y="84" width="66" height="22" rx="6" fill="#334155" stroke="#ef4444" stroke-width="2" transform="rotate(14 500 95)"/>
+      <rect x="${poleX + 76}" y="84" width="66" height="22" rx="6" fill="#334155" stroke="#ef4444" stroke-width="2" transform="rotate(14 ${poleX + 108} 95)"/>
       <!-- Hanging severed cable -->
-      <path d="M408 260 Q435 285 422 320" fill="none" stroke="#ef4444" stroke-width="4"/>
+      <path d="M${poleX + 16} 260 Q${poleX + 43} 285 ${poleX + 30} 320" fill="none" stroke="#ef4444" stroke-width="4"/>
       <text x="545" y="138" fill="#fca5a5" font-family="monospace" font-size="16" font-weight="bold">0 LUX — FAULTY / VANDALISED</text>
     `;
   }
@@ -103,15 +135,15 @@ function renderScene(category, stage) {
     <rect x="0" y="0" width="800" height="520" fill="#0f172a"/>
     <rect x="0" y="380" width="800" height="140" fill="#1e293b"/>
     <!-- Bright LED illumination cone -->
-    <polygon points="495,104 290,460 700,460" fill="#fef08a" opacity="0.22"/>
-    <polygon points="495,104 360,460 630,460" fill="#fde047" opacity="0.25"/>
+    <polygon points="${poleX + 103},104 ${poleX - 102},460 ${poleX + 308},460" fill="#fef08a" opacity="0.22"/>
+    <polygon points="${poleX + 103},104 ${poleX - 32},460 ${poleX + 238},460" fill="#fde047" opacity="0.25"/>
     <!-- Streetlight pole restored -->
-    <rect x="392" y="110" width="18" height="310" fill="#64748b"/>
-    <path d="M402 120 Q412 86 485 92" fill="none" stroke="#94a3b8" stroke-width="12" stroke-linecap="round"/>
+    <rect x="${poleX}" y="110" width="18" height="310" fill="#64748b"/>
+    <path d="M${poleX + 10} 120 Q${poleX + 20} 86 ${poleX + 93} 92" fill="none" stroke="#94a3b8" stroke-width="12" stroke-linecap="round"/>
     <!-- Lit LED luminaire -->
-    <rect x="465" y="84" width="70" height="20" rx="6" fill="#e2e8f0"/>
-    <rect x="472" y="100" width="56" height="8" rx="4" fill="#fef08a"/>
-    <ellipse cx="495" cy="435" rx="150" ry="26" fill="#fde047" opacity="0.35"/>
+    <rect x="${poleX + 73}" y="84" width="70" height="20" rx="6" fill="#e2e8f0"/>
+    <rect x="${poleX + 80}" y="100" width="56" height="8" rx="4" fill="#fef08a"/>
+    <ellipse cx="${poleX + 103}" cy="435" rx="150" ry="26" fill="#fde047" opacity="0.35"/>
     <text x="550" y="138" fill="#86efac" font-family="monospace" font-size="16" font-weight="bold">LED 150W ACTIVE — VERIFIED</text>
   `;
 }
@@ -127,6 +159,8 @@ export function generateEvidenceSvg({
   crewName,
   suburb,
   spoofWarning = false,
+  sceneStageOverride = null,
+  sceneSeedOverride = null,
 }) {
   const badgeColor = stage === 'BEFORE' ? '#f59e0b' : spoofWarning ? '#ef4444' : '#10b981';
   const stageLabel = stage === 'BEFORE' ? 'BEFORE REPAIR' : 'AFTER REPAIR';
@@ -135,8 +169,11 @@ export function generateEvidenceSvg({
     timeStyle: 'short',
   });
 
+  const visualStage = sceneStageOverride || stage;
+  const visualSeed = sceneSeedOverride || workOrderId;
+
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">
-  ${renderScene(category, stage)}
+  ${renderScene(category, visualStage, visualSeed)}
   <!-- Top left verification tag -->
   <rect x="20" y="18" width="215" height="36" rx="6" fill="${badgeColor}"/>
   <text x="34" y="42" fill="#0f172a" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800">${stageLabel} • ${escapeXml(workOrderId)}</text>

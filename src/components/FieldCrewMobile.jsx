@@ -61,6 +61,8 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
   const [fraudTestMode, setFraudTestMode] = useState(false);
   const [simulateDuplicate, setSimulateDuplicate] = useState(false);
   const [simulateFastRush, setSimulateFastRush] = useState(false);
+  const [simulateNoRepair, setSimulateNoRepair] = useState(false);
+  const [simulateCroppedDuplicate, setSimulateCroppedDuplicate] = useState(false);
   const [materials, setMaterials] = useState('1.8 tons hot-mix asphalt, bitumen tack coat, roller compaction');
   const [claimedCost, setClaimedCost] = useState('');
   const [boqQty, setBoqQty] = useState({});
@@ -105,6 +107,8 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
     setPhotoPreview(null);
     setSimulateDuplicate(false);
     setSimulateFastRush(false);
+    setSimulateNoRepair(false);
+    setSimulateCroppedDuplicate(false);
     setBoqQty({});
     setHasSignature(false);
     setFeedback(null);
@@ -337,6 +341,8 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
       capture_source: 'IN_APP_LIVE_CAMERA',
       simulate_camera: !photoPreview,
       simulate_duplicate_hash: simulateDuplicate,
+      simulate_no_repair: simulateNoRepair,
+      simulate_cropped_duplicate: simulateCroppedDuplicate,
       materials_used: materials,
       claimed_cost_zar: stage === 'AFTER' ? Number(claimedCost) : undefined,
       crew_id: selectedCrewId,
@@ -954,6 +960,36 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                           }`}
                         >
                           <Copy className="w-3 h-3" /> Recycled Photo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFraudTestMode(true);
+                            setSimulateNoRepair((v) => !v);
+                          }}
+                          className={`px-2 py-1 rounded border text-[10px] font-bold cursor-pointer ${
+                            simulateNoRepair
+                              ? 'bg-red-600 text-white border-red-600'
+                              : 'bg-white border-red-200 text-red-700'
+                          }`}
+                          title="Tests AI Visual Auditor: submits unfixed BEFORE scene as AFTER photo"
+                        >
+                          Unfixed Before=After Fake
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFraudTestMode(true);
+                            setSimulateCroppedDuplicate((v) => !v);
+                          }}
+                          className={`px-2 py-1 rounded border text-[10px] font-bold cursor-pointer ${
+                            simulateCroppedDuplicate
+                              ? 'bg-red-600 text-white border-red-600'
+                              : 'bg-white border-red-200 text-red-700'
+                          }`}
+                          title="Tests 64-Bit pHash: submits cropped/re-encoded copy with brand-new SHA-256"
+                        >
+                          Cropped Recycled (pHash)
                         </button>
                       </>
                     )}

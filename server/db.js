@@ -102,6 +102,9 @@ export function initSchema() {
       resident_photo_url TEXT,
       foreman_signature_url TEXT,
       boq_json TEXT,
+      before_phash TEXT,
+      after_phash TEXT,
+      visual_audit_json TEXT,
       created_at TEXT NOT NULL,
       dispatched_at TEXT,
       completed_at TEXT,
@@ -319,6 +322,11 @@ try {
     if (woCols.length > 0 && !woCols.includes('foreman_signature_url')) {
       db.exec('ALTER TABLE work_orders ADD COLUMN foreman_signature_url TEXT;');
       db.exec('ALTER TABLE work_orders ADD COLUMN boq_json TEXT;');
+    }
+    if (woCols.length > 0 && !woCols.includes('before_phash')) {
+      db.exec('ALTER TABLE work_orders ADD COLUMN before_phash TEXT;');
+      db.exec('ALTER TABLE work_orders ADD COLUMN after_phash TEXT;');
+      db.exec('ALTER TABLE work_orders ADD COLUMN visual_audit_json TEXT;');
     }
     const certCols = db.prepare('PRAGMA table_info(certificates)').all().map((c) => c.name);
     if (certCols.length > 0 && !certCols.includes('retention_status')) {

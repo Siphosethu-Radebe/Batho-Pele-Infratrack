@@ -16,6 +16,10 @@ import {
 } from './verification.js';
 import { saveUploadedBase64Photo, generateEvidenceSvg } from './photoGen.js';
 import {
+  analyzeWorkOrderVisuals,
+  computePerceptualHashFromUploadUrl,
+} from './visionAudit.js';
+import {
   attachAuthUser,
   authenticateUser,
   requirePermission,
@@ -506,13 +510,53 @@ app.get('/api/work-orders/:id', (req, res) => {
     .prepare('SELECT * FROM resident_feedback WHERE work_order_id = ? ORDER BY created_at DESC')
     .all(req.params.id);
 
+  const visualAudit = analyzeWorkOrderVisuals(db, order);
+
   res.json({
     work_order: order,
     audit_logs: logs,
     certificate,
     whatsapp_notifications: whatsapp,
     resident_feedback: residentFeedback,
+    visual_audit: visualAudit,
   });
+});
+
+// AI Visual Fraud & Perceptual Photo Audit Endpoints
+app.get('/api/work-orders/:id/visual-audit', (req, res) => {
+  const order = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'Work order not found' });
+  const visualAudit = analyzeWorkOrderVisuals(db, order);
+  res.json({ visual_audit: visualAudit });
+});
+
+app.post('/api/work-orders/:id/visual-audit/run', (req, res) => {
+  const order = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'Work order not found' });
+
+  const visualAudit = analyzeWorkOrderVisuals(db, order);
+  db.prepare(`
+    UPDATE work_orders
+    SET before_phash = ?, after_phash = ?, visual_audit_json = ?
+    WHERE id = ?
+  `).run(visualAudit.before_phash, visualAudit.after_phash, JSON.stringify(visualAudit), order.id);
+
+  logAudit({
+    workOrderId: order.id,
+    crewId: order.assigned_crew_id,
+    actor: req.user?.name || 'AI Visual Forensic Auditor',
+    actorRole: req.user?.title || 'Perceptual Photo & Structural Repair Engine',
+    action: 'AI_VISUAL_AUDIT_EXECUTED',
+    severity: visualAudit.verdict === 'VISUAL_FRAUD_DETECTED' ? 'CRITICAL' : 'SUCCESS',
+    details: `Verdict: ${visualAudit.verdict} (Confidence ${visualAudit.visual_confidence_score}/100, Structural Delta ${visualAudit.before_after_change_pct ?? 0}%, EXIF ${visualAudit.surface_metrics.exif_integrity}).`,
+  });
+
+  broadcastLiveEvent('VISUAL_AUDIT_COMPLETED', {
+    work_order_id: order.id,
+    summary: `AI Visual Audit on ${order.id}: ${visualAudit.verdict} (${visualAudit.visual_confidence_score}/100)`,
+  });
+
+  res.json({ visual_audit: visualAudit });
 });
 
 // =========================================================================
@@ -1104,6 +1148,8 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
     capture_source = 'IN_APP_LIVE_CAMERA',
     simulate_camera = false,
     simulate_duplicate_hash = false,
+    simulate_no_repair = false,
+    simulate_cropped_duplicate = false,
     materials_used,
     claimed_cost_zar,
     invoice_number,
@@ -1149,17 +1195,23 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
       }
     } else if (simulate_camera) {
       const fname = `${wo.id}_${normalizedStage.toLowerCase()}_${Date.now()}.svg`;
+      // Cropped/re-shot duplicate copies WO-2026-1003 visual scene with a brand-new HUD/SHA-256 to prove pHash catches SHA-256 evasion!
+      const croppedRef = simulate_cropped_duplicate
+        ? db.prepare("SELECT id, category FROM work_orders WHERE id = 'WO-2026-1003'").get()
+        : null;
       photoAsset = generateEvidenceSvg({
         filename: fname,
         workOrderId: wo.id,
-        category: wo.category,
+        category: croppedRef?.category || wo.category,
         stage: normalizedStage,
         lat: gpsLat,
         lng: gpsLng,
         capturedAt: captureTime,
         crewName,
         suburb: `${wo.suburb}, Ward ${wo.ward_number}`,
-        spoofWarning: distanceMeters > GEOFENCE_RADIUS_METERS,
+        spoofWarning: distanceMeters > GEOFENCE_RADIUS_METERS || simulate_no_repair || simulate_cropped_duplicate,
+        sceneStageOverride: simulate_no_repair && normalizedStage === 'AFTER' ? 'BEFORE' : null,
+        sceneSeedOverride: croppedRef ? croppedRef.id : null,
       });
     } else {
       return res.status(400).json({ error: 'In-app live camera capture is required (gallery uploads are disabled).' });
@@ -1167,15 +1219,17 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
   }
 
   const now = new Date().toISOString();
+  const capturedVisual = computePerceptualHashFromUploadUrl(photoAsset.url);
+  const capturedPhash = capturedVisual?.phash || null;
 
   if (normalizedStage === 'BEFORE') {
     db.prepare(`
       UPDATE work_orders
       SET before_photo_url = ?, before_lat = ?, before_lng = ?, before_captured_at = ?,
-          before_distance_m = ?, before_hash = ?, before_capture_source = ?,
+          before_distance_m = ?, before_hash = ?, before_phash = ?, before_capture_source = ?,
           status = CASE WHEN status IN ('REPORTED','DISPATCHED') THEN 'IN_PROGRESS' ELSE status END
       WHERE id = ?
-    `).run(photoAsset.url, gpsLat, gpsLng, captureTime, distanceMeters, photoAsset.hash, capture_source, wo.id);
+    `).run(photoAsset.url, gpsLat, gpsLng, captureTime, distanceMeters, photoAsset.hash, capturedPhash, capture_source, wo.id);
 
     if (crew) {
       db.prepare('UPDATE crews SET status = ?, current_lat = ?, current_lng = ?, last_ping_at = ? WHERE id = ?')
@@ -1188,7 +1242,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
     let signatureUrl = wo.foreman_signature_url || null;
     if (foreman_signature_data_url && String(foreman_signature_data_url).startsWith('data:image/')) {
       try {
-        signatureUrl = saveUploadedBase64Photo(foreman_signature_data_url, `${wo.id}_sig`).url;
+        signatureUrl = saveUploadedBase64Photo(wo.id, 'SIGNATURE', foreman_signature_data_url).url;
       } catch {
         signatureUrl = null;
       }
@@ -1198,7 +1252,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
     db.prepare(`
       UPDATE work_orders
       SET after_photo_url = ?, after_lat = ?, after_lng = ?, after_captured_at = ?,
-          after_distance_m = ?, after_hash = ?, after_capture_source = ?, completed_at = ?,
+          after_distance_m = ?, after_hash = ?, after_phash = ?, after_capture_source = ?, completed_at = ?,
           materials_used = ?, claimed_cost_zar = ?, invoice_number = ?,
           foreman_signature_url = ?, boq_json = ?
       WHERE id = ?
@@ -1209,6 +1263,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
       captureTime,
       distanceMeters,
       photoAsset.hash,
+      capturedPhash,
       capture_source,
       now,
       finalMaterials,
@@ -1227,6 +1282,24 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
 
   const refreshed = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(wo.id);
   const evaluation = evaluateWorkOrderFraud(db, refreshed);
+  const visualAudit = analyzeWorkOrderVisuals(db, refreshed);
+
+  // Merge AI Perceptual Visual Fraud flags into the Proof-of-Work evaluation
+  if (visualAudit.flags.length > 0) {
+    const existingCodes = new Set(evaluation.flags.map((f) => f.code));
+    for (const vf of visualAudit.flags) {
+      if (vf.code === 'PERCEPTUAL_DUPLICATE_RECYCLED' && existingCodes.has('DUPLICATE_PHOTO_HASH')) {
+        continue;
+      }
+      evaluation.flags.push(vf);
+      if (vf.severity === 'CRITICAL') {
+        evaluation.verificationScore = Math.max(0, evaluation.verificationScore - 50);
+        evaluation.autoFlagFraud = true;
+      } else {
+        evaluation.verificationScore = Math.max(0, evaluation.verificationScore - 25);
+      }
+    }
+  }
 
   let nextStatus = refreshed.status;
   let nextInvoiceStatus = refreshed.invoice_status;
@@ -1244,7 +1317,8 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
 
   db.prepare(`
     UPDATE work_orders
-    SET fraud_flags = ?, verification_score = ?, repair_duration_min = ?, status = ?, invoice_status = ?
+    SET fraud_flags = ?, verification_score = ?, repair_duration_min = ?, status = ?, invoice_status = ?,
+        visual_audit_json = ?
     WHERE id = ?
   `).run(
     JSON.stringify(evaluation.flags),
@@ -1252,6 +1326,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
     evaluation.durationMin,
     nextStatus,
     nextInvoiceStatus,
+    JSON.stringify(visualAudit),
     wo.id
   );
 
@@ -1274,7 +1349,7 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
       ? `FRAUD BLOCKED on ${wo.id}: ${evaluation.flags[0]?.title || 'Violation detected'}`
       : `${normalizedStage} live-cam proof verified on ${wo.id} (${distanceMeters}m)`,
   });
-  res.json({ work_order: updated, evaluation });
+  res.json({ work_order: updated, evaluation, visual_audit: visualAudit });
 });
 
 // Municipal Manager / PMU Verification -> Automatically Issues MFMA Completion Certificate + Auto-Dispatches Councillor WhatsApp Card
