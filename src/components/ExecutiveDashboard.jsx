@@ -24,6 +24,9 @@ import {
   ShieldCheck,
   ShieldOff,
   X,
+  Gavel,
+  Globe2,
+  Play,
 } from 'lucide-react';
 import {
   api,
@@ -43,6 +46,9 @@ import WhatsAppCardModal from './WhatsAppCardModal.jsx';
 import IntegrationsConsole from './IntegrationsConsole.jsx';
 import MayCoBriefModal from './MayCoBriefModal.jsx';
 import ForensicDossierModal from './ForensicDossierModal.jsx';
+import PenaltyBlacklistModal from './PenaltyBlacklistModal.jsx';
+import NationalRollupPanel from './NationalRollupPanel.jsx';
+import ExecutivePitchTour, { PITCH_STEPS } from './ExecutivePitchTour.jsx';
 import AnimatedCounter from './AnimatedCounter.jsx';
 
 export default function ExecutiveDashboard({
@@ -56,12 +62,15 @@ export default function ExecutiveDashboard({
   initialSearch = '',
   onRefresh,
   onOpenVerifier,
+  onCloseVerifier,
 }) {
-  const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT | INTEGRATIONS
+  const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT | INTEGRATIONS | NATIONAL
   const [clientEntityFilter, setClientEntityFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [verifyModalOrderId, setVerifyModalOrderId] = useState(null);
   const [dossierOrderId, setDossierOrderId] = useState(null);
+  const [penaltyCrewId, setPenaltyCrewId] = useState(null);
+  const [pitchStepIdx, setPitchStepIdx] = useState(null);
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [activeCertificate, setActiveCertificate] = useState(null);
   const [activeWhatsAppItem, setActiveWhatsAppItem] = useState(null);
@@ -236,6 +245,41 @@ export default function ExecutiveDashboard({
     }
   };
 
+  const applyPitchStep = (idx) => {
+    setPitchStepIdx(idx);
+    setVerifyModalOrderId(null);
+    setDossierOrderId(null);
+    setPenaltyCrewId(null);
+    onCloseVerifier?.();
+
+    const step = PITCH_STEPS[idx];
+    if (!step) return;
+    if (step.id === 'VISUAL_FRAUD') {
+      setSubTab('COMMAND');
+      setVerifyModalOrderId('WO-2026-1005');
+    } else if (step.id === 'SIU_DOSSIER') {
+      setSubTab('COMMAND');
+      setDossierOrderId('WO-2026-1005');
+    } else if (step.id === 'CERT_VERIFIER') {
+      setSubTab('CERTIFICATES');
+      onOpenVerifier?.('CERT-MFMA-2026-0101');
+    } else if (step.id === 'ERP_GATE') {
+      setSubTab('INTEGRATIONS');
+    } else if (step.id === 'AGSA_CHAIN') {
+      setSubTab('AUDIT');
+      handleVerifyAuditChain();
+    } else if (step.id === 'NATIONAL_ROLLUP') {
+      setSubTab('NATIONAL');
+    }
+  };
+
+  const closePitchTour = () => {
+    setPitchStepIdx(null);
+    setVerifyModalOrderId(null);
+    setDossierOrderId(null);
+    onCloseVerifier?.();
+  };
+
   return (
     <div className="space-y-5">
       {/* Official gov.za Section Heading & Actions */}
@@ -250,6 +294,14 @@ export default function ExecutiveDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => applyPitchStep(0)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#0066B3] hover:bg-[#003A70] text-white text-xs font-bold transition cursor-pointer"
+          >
+            <Play className="w-3.5 h-3.5" />
+            Executive Pitch Tour
+          </button>
           <button
             type="button"
             onClick={() => setMayCoBriefOpen(true)}
@@ -404,15 +456,16 @@ export default function ExecutiveDashboard({
       </div>
 
       {/* Sub-navigation Tabs (Formal gov.za flat tabs) */}
-      <div className="bg-white border border-[#DCE3EC] rounded-[3px] px-1.5 flex items-center justify-between gap-0.5 overflow-x-auto">
+      <div className="bg-white border border-[#DCE3EC] rounded-[3px] px-1 flex items-center justify-between gap-0.5 overflow-x-auto">
         {[
-          { id: 'COMMAND', label: 'Live Map & Work Orders', icon: MapPin },
-          { id: 'CERTIFICATES', label: `MFMA Certificates (${certificates.length})`, icon: Award },
+          { id: 'COMMAND', label: 'Live Map & Orders', icon: MapPin },
+          { id: 'CERTIFICATES', label: `Certificates (${certificates.length})`, icon: Award },
           { id: 'WHATSAPP', label: `WhatsApp (${whatsappNotifications.length})`, icon: MessageCircle },
-          { id: 'WARDS', label: 'Ward SLA & Budget', icon: BarChart3 },
+          { id: 'WARDS', label: 'Ward SLA', icon: BarChart3 },
           { id: 'FLEET', label: 'CSD & Tax', icon: Users },
-          { id: 'AUDIT', label: 'AGSA Audit Trail', icon: FileText },
-          { id: 'INTEGRATIONS', label: 'Integrations & Cloud', icon: Cloud },
+          { id: 'AUDIT', label: 'AGSA Audit', icon: FileText },
+          { id: 'INTEGRATIONS', label: 'ERP & Cloud', icon: Cloud },
+          { id: 'NATIONAL', label: 'National Roll-Up', icon: Globe2 },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -421,7 +474,7 @@ export default function ExecutiveDashboard({
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2.5 text-[11px] font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2 py-2.5 text-[11px] font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
                 active
                   ? 'border-[#003A70] text-[#003A70] bg-[#EDF4FA]/60'
                   : 'border-transparent text-[#525866] hover:text-[#0F172A] hover:bg-[#F5F7FA]'
@@ -1361,6 +1414,14 @@ export default function ExecutiveDashboard({
                       {crewStatusBusyId === crew.id ? 'Updating…' : isSuspended ? 'Reinstate' : 'Suspend (SIU)'}
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setPenaltyCrewId(crew.id)}
+                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <Gavel className="w-3.5 h-3.5" />
+                    SLA Penalty &amp; CIDB / Treasury Blacklist Notice
+                  </button>
                 </div>
               </div>
             );
@@ -1464,6 +1525,9 @@ export default function ExecutiveDashboard({
       {/* TAB 7: ENTERPRISE INTEGRATIONS & SA CLOUD READINESS */}
       {subTab === 'INTEGRATIONS' && <IntegrationsConsole onRefresh={onRefresh} />}
 
+      {/* TAB 8: NATIONAL MULTI-MUNICIPALITY & PROVINCIAL TREASURY ROLL-UP */}
+      {subTab === 'NATIONAL' && <NationalRollupPanel />}
+
       {/* Modals */}
       <VerificationModal
         workOrderId={verifyModalOrderId}
@@ -1516,6 +1580,19 @@ export default function ExecutiveDashboard({
         summary={summary}
         crews={crews}
         certificates={certificates}
+      />
+
+      <PenaltyBlacklistModal
+        crewId={penaltyCrewId}
+        activeRole={activeRole}
+        onClose={() => setPenaltyCrewId(null)}
+        onFiled={() => onRefresh()}
+      />
+
+      <ExecutivePitchTour
+        activeStepIndex={pitchStepIdx}
+        onSelectStep={applyPitchStep}
+        onClose={closePitchTour}
       />
     </div>
   );

@@ -107,6 +107,11 @@ export const api = {
     request('/erp/validate-batch', { method: 'POST', body: JSON.stringify(payload) }),
   escalateSlaBreaches: () =>
     request('/sla/escalate-breaches', { method: 'POST' }),
+  getNationalRollup: () => request('/national/rollup'),
+  getCrewPenaltyReferral: (crewId) =>
+    request(`/crews/${encodeURIComponent(crewId)}/penalty-referral`),
+  fileCrewBlacklistReferral: (crewId) =>
+    request(`/crews/${encodeURIComponent(crewId)}/blacklist-refer`, { method: 'POST' }),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),

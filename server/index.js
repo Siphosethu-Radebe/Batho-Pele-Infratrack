@@ -2008,6 +2008,246 @@ app.post('/api/sla/escalate-breaches', (req, res) => {
   });
 });
 
+// National Multi-Municipality & Provincial Treasury Roll-Up Command API
+app.get('/api/national/rollup', (_req, res) => {
+  const liveOrders = getAllEnrichedWorkOrders();
+  const liveCrews = db.prepare('SELECT * FROM crews').all();
+  const liveCerts = db.prepare('SELECT * FROM certificates').all();
+
+  const liveBlockedZar = liveOrders
+    .filter((o) => o.status === 'FLAGGED_FRAUD' || o.invoice_status === 'BLOCKED_AUDIT')
+    .reduce((s, o) => s + (o.claimed_cost_zar || o.estimated_cost_zar || 0), 0);
+  const liveVerifiedZar = liveCerts.reduce((s, c) => s + (c.verified_amount_zar || 0), 0);
+  const liveSlaOk = liveOrders.filter((o) => !o.sla_breached).length;
+  const liveSlaPct = liveOrders.length ? Math.round((liveSlaOk / liveOrders.length) * 100) : 100;
+  const liveRestricted = liveCrews.filter(
+    (c) => c.status === 'SUSPENDED' || c.csd_tax_status === 'NON_COMPLIANT'
+  ).length;
+
+  const municipalities = [
+    {
+      code: 'GT421',
+      name: 'Emfuleni / Sedibeng District + SOE Pilot',
+      province: 'Gauteng',
+      node_type: 'LIVE_PRIMARY_NODE',
+      erp_connector: 'Sebata EMS / mSCOA',
+      corridors: 'R59 SANRAL • Rand Water Bulk • Eskom Distribution',
+      active_work_orders: liveOrders.filter((o) => o.status !== 'VERIFIED').length,
+      certified_repairs: liveCerts.length,
+      verified_spend_zar: liveVerifiedZar,
+      blocked_fraud_zar: liveBlockedZar,
+      sla_pct: liveSlaPct,
+      restricted_contractors: liveRestricted,
+    },
+    {
+      code: 'JHB-JRA',
+      name: 'City of Johannesburg (JRA & Joburg Water)',
+      province: 'Gauteng',
+      node_type: 'FEDERATED_METRO',
+      erp_connector: 'SAP S/4HANA mSCOA',
+      corridors: 'M1 / M2 / Soweto Arterial • Rand Water Feeders',
+      active_work_orders: 148,
+      certified_repairs: 612,
+      verified_spend_zar: 14820000,
+      blocked_fraud_zar: 2940000,
+      sla_pct: 89,
+      restricted_contractors: 7,
+    },
+    {
+      code: 'TSH-01',
+      name: 'City of Tshwane Metropolitan Municipality',
+      province: 'Gauteng',
+      node_type: 'FEDERATED_METRO',
+      erp_connector: 'SAP ECC / mSCOA',
+      corridors: 'N1 / N4 Corridor • Rooiwal & Hammanskraal Water',
+      active_work_orders: 112,
+      certified_repairs: 438,
+      verified_spend_zar: 11250000,
+      blocked_fraud_zar: 2185000,
+      sla_pct: 86,
+      restricted_contractors: 5,
+    },
+    {
+      code: 'ETH-KZN',
+      name: 'eThekwini Metropolitan Municipality',
+      province: 'KwaZulu-Natal',
+      node_type: 'FEDERATED_METRO',
+      erp_connector: 'Munsoft / mSCOA',
+      corridors: 'N2 / N3 Freight • uMngeni-uThukela Bulk Water',
+      active_work_orders: 134,
+      certified_repairs: 529,
+      verified_spend_zar: 12910000,
+      blocked_fraud_zar: 2670000,
+      sla_pct: 88,
+      restricted_contractors: 6,
+    },
+    {
+      code: 'CPT-WC',
+      name: 'City of Cape Town (Urban Mobility & Water)',
+      province: 'Western Cape',
+      node_type: 'FEDERATED_METRO',
+      erp_connector: 'SAP S/4HANA mSCOA',
+      corridors: 'N1 / N2 / R300 • Steenbras Bulk Mains',
+      active_work_orders: 91,
+      certified_repairs: 745,
+      verified_spend_zar: 16480000,
+      blocked_fraud_zar: 1190000,
+      sla_pct: 95,
+      restricted_contractors: 2,
+    },
+    {
+      code: 'NMB-EC',
+      name: 'Nelson Mandela Bay Metro',
+      province: 'Eastern Cape',
+      node_type: 'FEDERATED_METRO',
+      erp_connector: 'Sebata EMS / mSCOA',
+      corridors: 'N2 / M4 • Nooitgedagt Water Scheme',
+      active_work_orders: 79,
+      certified_repairs: 286,
+      verified_spend_zar: 6840000,
+      blocked_fraud_zar: 1540000,
+      sla_pct: 84,
+      restricted_contractors: 4,
+    },
+    {
+      code: 'SANRAL-NAT',
+      name: 'SANRAL National Toll & Non-Toll Network',
+      province: 'National (All 9 Provinces)',
+      node_type: 'SOE_NATIONAL',
+      erp_connector: 'SAP / Oracle Fusion',
+      corridors: 'N1 • N2 • N3 • N4 • N12 • R59 Routine Maintenance',
+      active_work_orders: 204,
+      certified_repairs: 1180,
+      verified_spend_zar: 38900000,
+      blocked_fraud_zar: 5820000,
+      sla_pct: 93,
+      restricted_contractors: 9,
+    },
+  ];
+
+  const nationalTotals = {
+    municipalities_connected: municipalities.length,
+    total_active_work_orders: municipalities.reduce((s, m) => s + m.active_work_orders, 0),
+    total_certified_repairs: municipalities.reduce((s, m) => s + m.certified_repairs, 0),
+    total_verified_spend_zar: municipalities.reduce((s, m) => s + m.verified_spend_zar, 0),
+    total_blocked_fraud_zar: municipalities.reduce((s, m) => s + m.blocked_fraud_zar, 0),
+    avg_sla_pct: Math.round(
+      municipalities.reduce((s, m) => s + m.sla_pct, 0) / municipalities.length
+    ),
+    total_restricted_contractors: municipalities.reduce((s, m) => s + m.restricted_contractors, 0),
+    generated_at: new Date().toISOString(),
+  };
+
+  res.json({ national_totals: nationalTotals, municipalities });
+});
+
+// Contractor SLA Liquidated Damages Penalty Calculator & CIDB / National Treasury Blacklist Referral Pack
+app.get('/api/crews/:id/penalty-referral', (req, res) => {
+  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(req.params.id);
+  if (!crew) return res.status(404).json({ error: 'Contractor not found' });
+
+  const allOrders = getAllEnrichedWorkOrders().filter((o) => o.assigned_crew_id === crew.id);
+  const fraudOrders = allOrders.filter(
+    (o) => o.status === 'FLAGGED_FRAUD' || o.invoice_status === 'BLOCKED_AUDIT' || (o.fraud_flags && o.fraud_flags.length > 0)
+  );
+  const breachedOrders = allOrders.filter((o) => o.sla_breached && o.status !== 'VERIFIED');
+
+  const blockedFraudZar = fraudOrders.reduce((s, o) => s + (o.claimed_cost_zar || o.estimated_cost_zar || 0), 0);
+  const slaPenaltyLines = breachedOrders.map((o) => {
+    const overdueHrs = Math.max(1, Number((o.elapsed_hours - o.sla_hours).toFixed(1)));
+    const penaltyZar = Math.round(overdueHrs * 450 + (o.estimated_cost_zar || 0) * 0.015);
+    return {
+      work_order_id: o.id,
+      street_address: o.street_address,
+      ward_number: o.ward_number,
+      sla_hours: o.sla_hours,
+      elapsed_hours: o.elapsed_hours,
+      overdue_hours: overdueHrs,
+      penalty_zar: penaltyZar,
+    };
+  });
+
+  const totalSlaPenaltiesZar = slaPenaltyLines.reduce((s, l) => s + l.penalty_zar, 0);
+  const fraudAdminPenaltyZar = fraudOrders.length > 0 ? Math.round(blockedFraudZar * 0.15) : 0;
+  const totalRecoverableZar = totalSlaPenaltiesZar + fraudAdminPenaltyZar;
+  const referralRef = `NT-CIDB-2026-${crew.id.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`;
+  const recommendBlacklist =
+    fraudOrders.length > 0 || crew.csd_tax_status === 'NON_COMPLIANT' || crew.trust_score < 60;
+
+  const referralSha256 = sha256Hex(
+    JSON.stringify({
+      referralRef,
+      crew_id: crew.id,
+      csd_number: crew.csd_number,
+      blockedFraudZar,
+      totalRecoverableZar,
+      fraudOrderIds: fraudOrders.map((o) => o.id),
+    })
+  );
+
+  res.json({
+    referral: {
+      referral_ref: referralRef,
+      generated_at: new Date().toISOString(),
+      referral_sha256: referralSha256,
+      recommend_blacklist: recommendBlacklist,
+      statutory_basis: [
+        'MFMA Act 56 of 2003 — Section 32 (Unauthorised, Irregular or Fruitless & Wasteful Expenditure)',
+        'Preferential Procurement Policy Framework Act (PPPFA) — Regulation 14 (Remedies for Fraudulent Claims)',
+        'Construction Industry Development Board (CIDB) Act 38 of 2000 — Section 29 (Sanctions & Deregistration)',
+        'GCC 2015 Clause 5.13 — Liquidated Damages for SLA Non-Performance',
+      ],
+      contractor: crew,
+      metrics: {
+        total_assigned_jobs: allOrders.length,
+        fraud_blocked_jobs: fraudOrders.length,
+        sla_breached_jobs: breachedOrders.length,
+        blocked_irregular_claims_zar: blockedFraudZar,
+        sla_liquidated_damages_zar: totalSlaPenaltiesZar,
+        mfma_fraud_penalty_15pct_zar: fraudAdminPenaltyZar,
+        total_recoverable_penalties_zar: totalRecoverableZar,
+      },
+      fraud_cases: fraudOrders.map((o) => ({
+        id: o.id,
+        title: o.title,
+        ward_number: o.ward_number,
+        street_address: o.street_address,
+        invoice_number: o.invoice_number,
+        claimed_cost_zar: o.claimed_cost_zar || o.estimated_cost_zar,
+        verification_score: o.verification_score,
+        fraud_flags: o.fraud_flags,
+      })),
+      sla_penalty_lines: slaPenaltyLines,
+    },
+  });
+});
+
+app.post('/api/crews/:id/blacklist-refer', requirePermission('canApprovePayment'), (req, res) => {
+  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(req.params.id);
+  if (!crew) return res.status(404).json({ error: 'Contractor not found' });
+
+  db.prepare('UPDATE crews SET status = ?, trust_score = MIN(trust_score, 20) WHERE id = ?').run('SUSPENDED', crew.id);
+
+  const referralRef = `NT-CIDB-2026-${crew.id.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`;
+  logAudit({
+    crewId: crew.id,
+    actor: req.user?.name || 'CFO / MFMA Payment Gatekeeper',
+    actorRole: req.user?.title || 'Accounting Officer Delegate',
+    action: 'CIDB_TREASURY_BLACKLIST_REFERRED',
+    severity: 'CRITICAL',
+    details: `Issued Formal National Treasury Restricted Supplier & CIDB Blacklist Referral (${referralRef}) for ${crew.name} (CSD ${crew.csd_number}, CIDB ${crew.cidb_grade}). Panel access suspended.`,
+  });
+
+  broadcastLiveEvent('CONTRACTOR_BLACKLIST_REFERRED', {
+    crew_id: crew.id,
+    referral_ref: referralRef,
+    summary: `National Treasury & CIDB Blacklist Referral ${referralRef} filed for ${crew.name}`,
+  });
+
+  const updated = db.prepare('SELECT * FROM crews WHERE id = ?').get(crew.id);
+  res.json({ ok: true, referral_ref: referralRef, crew: updated });
+});
+
 app.get('/api/reports/export', (_req, res) => {
   const orders = getAllEnrichedWorkOrders();
   const headers = [

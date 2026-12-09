@@ -508,6 +508,7 @@ export default function App() {
               initialSearch={globalSearch}
               onRefresh={() => loadAll(false)}
               onOpenVerifier={openCertificateVerifier}
+              onCloseVerifier={() => setVerifierOpen(false)}
             />
           ) : mode === 'FIELD' ? (
             <FieldCrewMobile
