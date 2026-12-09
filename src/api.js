@@ -100,6 +100,11 @@ export const api = {
     }),
   getCrews: () => request('/crews'),
   getAuditLogs: (limit = 60) => request(`/audit-logs?limit=${limit}`),
+  verifyAuditChain: () => request('/audit-logs/verify-chain'),
+  validateErpBatch: (payload = {}) =>
+    request('/erp/validate-batch', { method: 'POST', body: JSON.stringify(payload) }),
+  escalateSlaBreaches: () =>
+    request('/sla/escalate-breaches', { method: 'POST' }),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
@@ -162,6 +167,28 @@ export const CLIENT_ENTITIES = [
   'Rand Water Subcontractor Ops',
   'Eskom Distribution Subcontractors',
 ];
+
+// Official SA Municipal / SANRAL Schedule-of-Rates (Bill of Quantities)
+export const BOQ_RATE_CARD = {
+  POTHOLE: [
+    { code: 'COLTO-4201', name: 'Hot-Mix Asphalt (per ton)', unit: 'ton', rate_zar: 4200 },
+    { code: 'COLTO-4105', name: 'Bitumen Emulsion Tack Coat (20L)', unit: 'drum', rate_zar: 1150 },
+    { code: 'COLTO-3402', name: 'Base Layer G2 Recompaction (m²)', unit: 'm²', rate_zar: 680 },
+    { code: 'SANRAL-1501', name: 'Traffic Accommodation & Flagmen', unit: 'shift', rate_zar: 2900 },
+  ],
+  WATER_LEAK: [
+    { code: 'SANS-1200L-1', name: '200mm Cascade Stainless Repair Clamp', unit: 'unit', rate_zar: 6400 },
+    { code: 'SANS-1200L-2', name: 'uPVC Class 12 Pipe Section (6m)', unit: 'len', rate_zar: 3850 },
+    { code: 'SANS-1200DB', name: 'Trench Excavation, Dewatering & Backfill', unit: 'm³', rate_zar: 1950 },
+    { code: 'RW-PT-400', name: '4.2 Bar Hydrostatic Pressure & Chlorination Test', unit: 'test', rate_zar: 2600 },
+  ],
+  STREETLIGHT: [
+    { code: 'SANS-10114-1', name: '150W IP66 LED Cobra-Head Luminaire', unit: 'unit', rate_zar: 4800 },
+    { code: 'ESK-CBL-16', name: '16mm² ABC Aerial Bundled Cable (10m)', unit: 'span', rate_zar: 1650 },
+    { code: 'ESK-PHOT-01', name: 'Day/Night Photocell & Contactor Kit', unit: 'kit', rate_zar: 1450 },
+    { code: 'ESK-CHERRY-1', name: 'Insulated Cherry-Picker Rig & Rigging', unit: 'shift', rate_zar: 3800 },
+  ],
+};
 
 export const CATEGORY_META = {
   POTHOLE: {

@@ -18,9 +18,13 @@ import {
   Copy,
   Check,
   FileCheck2,
+  Smartphone,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { api, CATEGORY_META, formatDateTime, formatTimeAgo } from '../api.js';
 import BeforeAfterSlider from './BeforeAfterSlider.jsx';
+import UssdSimulatorModal from './UssdSimulatorModal.jsx';
 
 const PUBLIC_STATUS_BADGE = {
   REPORTED: { label: 'Reported — Queued', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
@@ -53,6 +57,39 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
   const [reportResult, setReportResult] = useState(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [copiedCase, setCopiedCase] = useState(false);
+  const [ussdOpen, setUssdOpen] = useState(false);
+  const [listeningVoice, setListeningVoice] = useState(false);
+  const [voiceNote, setVoiceNote] = useState('');
+
+  const handleVoiceDictation = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote('Browser voice dictation not supported on this desktop — type or use mobile Chrome.');
+      return;
+    }
+    setVoiceNote('');
+    const rec = new SpeechRec();
+    rec.lang = 'en-ZA';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    setListeningVoice(true);
+    rec.onresult = (evt) => {
+      const transcript = evt.results?.[0]?.[0]?.transcript || '';
+      if (transcript) {
+        setReportForm((p) => ({
+          ...p,
+          description: p.description ? `${p.description} ${transcript}` : transcript,
+        }));
+      }
+      setListeningVoice(false);
+    };
+    rec.onerror = () => {
+      setListeningVoice(false);
+      setVoiceNote('Microphone unavailable or permission denied.');
+    };
+    rec.onend = () => setListeningVoice(false);
+    rec.start();
+  };
 
   // Live Case Number Tracker state + Remembered "My Cases" in localStorage
   const [myCases, setMyCases] = useState(() => {
@@ -254,18 +291,26 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
           <p className="text-xs text-[#444444] max-w-2xl">
             Duplicate reports within 50m merge automatically to escalate priority, and residents can confirm or dispute contractor workmanship <b>before</b> 30-day MFMA payouts are released.
           </p>
-          {onOpenVerifier && (
-            <div className="pt-1.5">
+          <div className="pt-1.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setUssdOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold rounded-[2px] cursor-pointer transition"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              Dial *134*22846# (Zero-Data USSD Simulator)
+            </button>
+            {onOpenVerifier && (
               <button
                 type="button"
                 onClick={() => onOpenVerifier('')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4FA] hover:bg-[#DCEBFA] border border-[#003A70] text-[#003A70] text-xs font-bold rounded-[2px] cursor-pointer transition"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Verify Official MFMA Certificate Seal (AGSA Public Check)
+                Verify Official MFMA Certificate Seal
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 shrink-0">
@@ -653,9 +698,9 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               <button
                 type="button"
                 onClick={fillDuplicateMergeDemo}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border border-[#C8DDF0] text-[11px] font-bold cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <GitMerge className="w-3.5 h-3.5 text-[#0066B3]" />
                 Test 50m Duplicate Merge
               </button>
             </div>
@@ -742,7 +787,21 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Describe the Hazard</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-slate-700">Describe the Hazard</label>
+                <button
+                  type="button"
+                  onClick={handleVoiceDictation}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[10px] font-bold border cursor-pointer ${
+                    listeningVoice
+                      ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
+                      : 'bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border-[#C8DDF0]'
+                  }`}
+                >
+                  {listeningVoice ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+                  {listeningVoice ? 'Listening (en-ZA)...' : 'Voice Dictation'}
+                </button>
+              </div>
               <textarea
                 rows={2}
                 value={reportForm.description}
@@ -750,6 +809,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
                 placeholder="Deep pothole damaging taxis, clean water flooding clinic entrance, etc."
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
               />
+              {voiceNote && <p className="text-[10px] text-slate-500 mt-1">{voiceNote}</p>}
             </div>
 
             {/* Optional Citizen Photo Upload / Camera Capture */}
@@ -1068,6 +1128,14 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
           </div>
         </div>
       )}
+      <UssdSimulatorModal
+        open={ussdOpen}
+        onClose={() => setUssdOpen(false)}
+        onGlobalRefresh={() => {
+          loadFeed();
+          onGlobalRefresh?.();
+        }}
+      />
     </div>
   );
 }

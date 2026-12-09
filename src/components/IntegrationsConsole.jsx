@@ -9,14 +9,47 @@ import {
   AlertTriangle,
   Server,
   KeyRound,
+  Banknote,
+  Download,
+  ShieldAlert,
 } from 'lucide-react';
-import { api } from '../api.js';
+import { api, formatZar } from '../api.js';
 
 export default function IntegrationsConsole({ onRefresh }) {
   const [status, setStatus] = useState(null);
   const [csdInput, setCsdInput] = useState('MAAA0814209');
   const [csdResult, setCsdResult] = useState(null);
   const [csdLoading, setCsdLoading] = useState(false);
+
+  const [erpSystem, setErpSystem] = useState('SAP S/4HANA Municipal (mSCOA)');
+  const [erpBatch, setErpBatch] = useState(null);
+  const [erpLoading, setErpLoading] = useState(false);
+  const [erpError, setErpError] = useState('');
+
+  const handleRunErpBatch = async () => {
+    setErpLoading(true);
+    setErpError('');
+    try {
+      const res = await api.validateErpBatch({ erp_system: erpSystem });
+      setErpBatch(res.batch);
+      onRefresh?.();
+    } catch (err) {
+      setErpError(err.message);
+    } finally {
+      setErpLoading(false);
+    }
+  };
+
+  const handleDownloadEftJson = () => {
+    if (!erpBatch) return;
+    const blob = new Blob([JSON.stringify(erpBatch, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${erpBatch.batch_ref}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const [waFrom, setWaFrom] = useState('+27829014455');
   const [waName, setWaName] = useState('Nomsa Khumalo');
@@ -277,6 +310,133 @@ export default function IntegrationsConsole({ onRefresh }) {
             </div>
           )}
         </div>
+      </div>
+
+      {/* SAP / Sebata / Munsoft ERP EFT Invoice Batch Gatekeeper */}
+      <div className="bg-white border border-[#DCE3EC] border-t-4 border-t-[#003A70] rounded-[3px] p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
+          <div>
+            <h3 className="font-gov-serif text-base font-black text-[#003A70] flex items-center gap-2">
+              <Banknote className="w-4 h-4 text-[#0066B3]" />
+              SAP / Sebata / Munsoft ERP — Automated EFT Batch Gatekeeper
+            </h3>
+            <p className="text-xs text-[#525866] mt-0.5">
+              Reconcile the municipality&apos;s entire open contractor invoice queue against 20m GPS proofs, MFMA Sec. 65 SHA-256 certificates, SARS CSD tax status, and Resident Crowd-QA holds before releasing bank EFT files.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={erpSystem}
+              onChange={(e) => setErpSystem(e.target.value)}
+              className="border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs font-semibold text-[#0F172A] rounded-[2px]"
+            >
+              <option value="SAP S/4HANA Municipal (mSCOA)">SAP S/4HANA Municipal (mSCOA)</option>
+              <option value="Sebata EMS / mSCOA">Sebata EMS / mSCOA</option>
+              <option value="Munsoft Financial ERP">Munsoft Financial ERP</option>
+              <option value="Solar / BCX Municipal Finance">Solar / BCX Municipal Finance</option>
+            </select>
+            <button
+              type="button"
+              disabled={erpLoading}
+              onClick={handleRunErpBatch}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-50 text-white text-xs font-bold rounded-[2px] cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {erpLoading ? 'Validating EFT Batch…' : 'Run Live EFT Batch Gate Check'}
+            </button>
+          </div>
+        </div>
+
+        {erpError && (
+          <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs font-semibold">
+            {erpError}
+          </div>
+        )}
+
+        {erpBatch && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="bg-[#F5F7FA] border border-[#DCE3EC] p-3">
+                <div className="text-[10px] font-bold uppercase text-[#525866]">Total Submitted ({erpBatch.total_invoices})</div>
+                <div className="font-mono text-lg font-black text-[#0F172A] mt-0.5">{formatZar(erpBatch.total_claimed_zar)}</div>
+              </div>
+              <div className="bg-[#EDF4FA] border border-[#C8DDF0] p-3">
+                <div className="text-[10px] font-bold uppercase text-[#003A70]">Cleared Net EFT ({erpBatch.approved_count})</div>
+                <div className="font-mono text-lg font-black text-[#003A70] mt-0.5">{formatZar(erpBatch.total_approved_net_eft_zar)}</div>
+              </div>
+              <div className="bg-[#F5F7FA] border border-[#DCE3EC] p-3">
+                <div className="text-[10px] font-bold uppercase text-[#003A70]">10% Retention Held</div>
+                <div className="font-mono text-lg font-black text-[#0066B3] mt-0.5">{formatZar(erpBatch.total_retention_held_zar)}</div>
+              </div>
+              <div className="bg-[#FEF2F2] border border-[#FECACA] p-3">
+                <div className="text-[10px] font-bold uppercase text-[#C81E1E]">Blocked by Gate ({erpBatch.blocked_count})</div>
+                <div className="font-mono text-lg font-black text-[#C81E1E] mt-0.5">{formatZar(erpBatch.total_blocked_zar)}</div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs border border-[#DCE3EC]">
+                <thead>
+                  <tr className="bg-[#0F172A] text-white text-[10px] font-bold uppercase">
+                    <th className="py-2 px-3">Invoice / WO</th>
+                    <th className="py-2 px-3">Supplier &amp; mSCOA</th>
+                    <th className="py-2 px-3 text-right">Claimed</th>
+                    <th className="py-2 px-3 text-right">Cleared EFT (90%)</th>
+                    <th className="py-2 px-3">Gate Decision &amp; Audit Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {erpBatch.lines.map((line, i) => {
+                    const cleared = line.decision === 'APPROVED_EFT_90PCT';
+                    return (
+                      <tr key={`${line.work_order_id}-${i}`} className={cleared ? 'bg-white' : 'bg-[#FEF2F2]/40'}>
+                        <td className="py-2 px-3 font-mono">
+                          <div className="font-bold text-[#0F172A]">{line.invoice_number}</div>
+                          <div className="text-[10px] text-[#525866]">{line.work_order_id}</div>
+                        </td>
+                        <td className="py-2 px-3">
+                          <div className="font-semibold text-[#0F172A]">{line.contractor_name}</div>
+                          <div className="font-mono text-[10px] text-[#003A70]">{line.mscoa_vote_code}</div>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono">{formatZar(line.claimed_amount_zar)}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold text-[#003A70]">
+                          {cleared ? formatZar(line.approved_net_eft_zar) : 'R 0'}
+                        </td>
+                        <td className="py-2 px-3">
+                          <span
+                            className={`inline-flex items-center gap-1 font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] ${
+                              cleared
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {cleared ? <CheckCircle2 className="w-3 h-3" /> : <ShieldAlert className="w-3 h-3" />}
+                            {line.decision}
+                          </span>
+                          <div className="text-[11px] text-[#475569] mt-0.5">{line.reason}</div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-[#F8FAFC] border border-[#DCE3EC] px-3 py-2">
+              <span className="font-mono text-[#475569]">
+                Batch <b>{erpBatch.batch_ref}</b> • SHA-256: {erpBatch.batch_sha256.slice(0, 20)}…
+              </span>
+              <button
+                type="button"
+                onClick={handleDownloadEftJson}
+                className="inline-flex items-center gap-1 px-3 py-1 bg-[#003A70] hover:bg-[#0066B3] text-white font-bold rounded-[2px] cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download Signed EFT Batch JSON
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* South African Cloud & Deployment Readiness Checklist */}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Layers, ShieldAlert, Truck, Crosshair } from 'lucide-react';
+import { Layers, ShieldAlert, Truck, Crosshair, Satellite, Flame } from 'lucide-react';
 import { CATEGORY_META, STATUS_META, formatZar } from '../api.js';
 
 function createWorkOrderIcon(wo, isSelected) {
@@ -75,11 +75,15 @@ export default function MunicipalMap({
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+  const tileLayerRef = useRef(null);
   const layerGroupRef = useRef(null);
   const forensicLayerRef = useRef(null);
+  const hotspotLayerRef = useRef(null);
 
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [showFleet, setShowFleet] = useState(true);
+  const [mapStyle, setMapStyle] = useState('STREET'); // STREET | SATELLITE
+  const [showHotspots, setShowHotspots] = useState(false);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -90,11 +94,12 @@ export default function MunicipalMap({
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    tileLayerRef.current = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors | Batho Pele InfraTrack',
       maxZoom: 19,
     }).addTo(map);
 
+    hotspotLayerRef.current = L.layerGroup().addTo(map);
     layerGroupRef.current = L.layerGroup().addTo(map);
     forensicLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -104,6 +109,51 @@ export default function MunicipalMap({
       mapRef.current = null;
     };
   }, []);
+
+  // Switch between Street Map and High-Resolution Esri Satellite Aerial Imagery
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const url =
+      mapStyle === 'SATELLITE'
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const attribution =
+      mapStyle === 'SATELLITE'
+        ? 'Tiles &copy; Esri World Imagery | Batho Pele InfraTrack'
+        : '&copy; OpenStreetMap contributors | Batho Pele InfraTrack';
+    tileLayerRef.current = L.tileLayer(url, { attribution, maxZoom: 19 }).addTo(map);
+  }, [mapStyle]);
+
+  // Citizen Impact & SLA Risk Hotspot Overlay
+  useEffect(() => {
+    const hGroup = hotspotLayerRef.current;
+    if (!hGroup) return;
+    hGroup.clearLayers();
+    if (!showHotspots) return;
+
+    workOrders.forEach((wo) => {
+      if (wo.status === 'VERIFIED') return;
+      const reports = Number(wo.resident_reports_count || 1);
+      const isDanger = wo.status === 'FLAGGED_FRAUD' || wo.sla_breached;
+      const radius = Math.min(1800, 350 + reports * 180 + (isDanger ? 350 : 0));
+      L.circle([wo.lat, wo.lng], {
+        radius,
+        color: isDanger ? '#C81E1E' : '#0066B3',
+        fillColor: isDanger ? '#EF4444' : '#0284C7',
+        fillOpacity: 0.18,
+        weight: 1.5,
+      })
+        .bindTooltip(
+          `Hotspot: Ward ${wo.ward_number} • ${reports} resident(s) • ${wo.sla_breached ? 'SLA OVERDUE' : wo.priority}`,
+          { direction: 'top' }
+        )
+        .addTo(hGroup);
+    });
+  }, [workOrders, showHotspots]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -278,10 +328,38 @@ export default function MunicipalMap({
 
           <button
             type="button"
+            onClick={() => setMapStyle((s) => (s === 'STREET' ? 'SATELLITE' : 'STREET'))}
+            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
+              mapStyle === 'SATELLITE'
+                ? 'bg-[#003A70] text-white border-[#003A70]'
+                : 'bg-white text-[#003A70] hover:bg-[#EDF4FA] border-[#C8DDF0]'
+            }`}
+            title="Toggle High-Resolution Satellite Aerial Imagery"
+          >
+            <Satellite className="w-3.5 h-3.5" />
+            {mapStyle === 'SATELLITE' ? 'Satellite ON' : 'Satellite'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowHotspots((v) => !v)}
+            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold flex items-center gap-1 transition cursor-pointer border ${
+              showHotspots
+                ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
+                : 'bg-white text-[#374151] hover:bg-[#FEF2F2] border-[#DCE3EC]'
+            }`}
+            title="Toggle Citizen Impact & SLA Risk Hotspots"
+          >
+            <Flame className="w-3.5 h-3.5" />
+            Hotspots
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowFleet((v) => !v)}
-            className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition cursor-pointer border ${
+            className={`px-2.5 py-1 rounded-[2px] text-xs font-semibold flex items-center gap-1 transition cursor-pointer border ${
               showFleet
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                ? 'bg-[#EDF4FA] text-[#003A70] border-[#C8DDF0]'
                 : 'bg-white text-slate-500 border-slate-200'
             }`}
           >

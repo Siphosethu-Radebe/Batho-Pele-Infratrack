@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -99,6 +100,8 @@ export function initSchema() {
       resident_disputes INTEGER NOT NULL DEFAULT 0,
       resident_qa_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
       resident_photo_url TEXT,
+      foreman_signature_url TEXT,
+      boq_json TEXT,
       created_at TEXT NOT NULL,
       dispatched_at TEXT,
       completed_at TEXT,
@@ -169,9 +172,30 @@ export function initSchema() {
       action TEXT NOT NULL,
       severity TEXT NOT NULL DEFAULT 'INFO',
       details TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      prev_hash TEXT NOT NULL DEFAULT 'GENESIS_MFMA_LEDGER',
+      entry_hash TEXT NOT NULL DEFAULT ''
     );
   `);
+}
+
+function computeAuditHash({ prevHash, workOrderId, crewId, actor, actorRole, action, severity, details, createdAt }) {
+  return crypto
+    .createHash('sha256')
+    .update(
+      [
+        prevHash || 'GENESIS_MFMA_LEDGER',
+        workOrderId || '',
+        crewId || '',
+        actor || '',
+        actorRole || '',
+        action || '',
+        severity || 'INFO',
+        details || '',
+        createdAt || '',
+      ].join('|')
+    )
+    .digest('hex');
 }
 
 export function resetSchema() {
@@ -199,11 +223,89 @@ export function logAudit({
   details,
   createdAt = new Date().toISOString(),
 }) {
+  const prevRow = db.prepare('SELECT entry_hash FROM audit_logs ORDER BY id DESC LIMIT 1').get();
+  const prevHash = prevRow?.entry_hash || 'GENESIS_MFMA_LEDGER';
+  const entryHash = computeAuditHash({
+    prevHash,
+    workOrderId,
+    crewId,
+    actor,
+    actorRole,
+    action,
+    severity,
+    details,
+    createdAt,
+  });
+
   const stmt = db.prepare(`
-    INSERT INTO audit_logs (work_order_id, crew_id, actor, actor_role, action, severity, details, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO audit_logs (work_order_id, crew_id, actor, actor_role, action, severity, details, created_at, prev_hash, entry_hash)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt);
+  stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt, prevHash, entryHash);
+}
+
+export function verifyAuditChain() {
+  const rows = db.prepare('SELECT * FROM audit_logs ORDER BY id ASC').all();
+  let expectedPrev = 'GENESIS_MFMA_LEDGER';
+  let verifiedCount = 0;
+
+  for (const row of rows) {
+    const recomputed = computeAuditHash({
+      prevHash: row.prev_hash,
+      workOrderId: row.work_order_id,
+      crewId: row.crew_id,
+      actor: row.actor,
+      actorRole: row.actor_role,
+      action: row.action,
+      severity: row.severity,
+      details: row.details,
+      createdAt: row.created_at,
+    });
+    if (row.prev_hash !== expectedPrev || row.entry_hash !== recomputed) {
+      return {
+        intact: false,
+        total_entries: rows.length,
+        verified_entries: verifiedCount,
+        broken_at_id: row.id,
+        head_hash: rows[rows.length - 1]?.entry_hash || null,
+        checked_at: new Date().toISOString(),
+      };
+    }
+    expectedPrev = row.entry_hash;
+    verifiedCount += 1;
+  }
+
+  return {
+    intact: true,
+    total_entries: rows.length,
+    verified_entries: verifiedCount,
+    broken_at_id: null,
+    head_hash: rows[rows.length - 1]?.entry_hash || 'GENESIS_MFMA_LEDGER',
+    checked_at: new Date().toISOString(),
+  };
+}
+
+function backfillAuditHashes() {
+  const rows = db.prepare('SELECT * FROM audit_logs ORDER BY id ASC').all();
+  const needsBackfill = rows.some((r) => !r.entry_hash);
+  if (!needsBackfill) return;
+  let prevHash = 'GENESIS_MFMA_LEDGER';
+  const upd = db.prepare('UPDATE audit_logs SET prev_hash = ?, entry_hash = ? WHERE id = ?');
+  for (const row of rows) {
+    const entryHash = computeAuditHash({
+      prevHash,
+      workOrderId: row.work_order_id,
+      crewId: row.crew_id,
+      actor: row.actor,
+      actorRole: row.actor_role,
+      action: row.action,
+      severity: row.severity,
+      details: row.details,
+      createdAt: row.created_at,
+    });
+    upd.run(prevHash, entryHash, row.id);
+    prevHash = entryHash;
+  }
 }
 
 // Auto-migrate older SQLite schemas seamlessly without losing data
@@ -213,11 +315,22 @@ try {
     resetSchema();
   } else {
     initSchema();
+    const woCols = db.prepare('PRAGMA table_info(work_orders)').all().map((c) => c.name);
+    if (woCols.length > 0 && !woCols.includes('foreman_signature_url')) {
+      db.exec('ALTER TABLE work_orders ADD COLUMN foreman_signature_url TEXT;');
+      db.exec('ALTER TABLE work_orders ADD COLUMN boq_json TEXT;');
+    }
     const certCols = db.prepare('PRAGMA table_info(certificates)').all().map((c) => c.name);
     if (certCols.length > 0 && !certCols.includes('retention_status')) {
       db.exec("ALTER TABLE certificates ADD COLUMN retention_status TEXT NOT NULL DEFAULT 'HELD_DEFECTS_PERIOD';");
       db.exec('ALTER TABLE certificates ADD COLUMN retention_released_at TEXT;');
       db.exec('ALTER TABLE certificates ADD COLUMN retention_notes TEXT;');
+    }
+    const auditCols = db.prepare('PRAGMA table_info(audit_logs)').all().map((c) => c.name);
+    if (auditCols.length > 0 && !auditCols.includes('entry_hash')) {
+      db.exec("ALTER TABLE audit_logs ADD COLUMN prev_hash TEXT NOT NULL DEFAULT 'GENESIS_MFMA_LEDGER';");
+      db.exec("ALTER TABLE audit_logs ADD COLUMN entry_hash TEXT NOT NULL DEFAULT '';");
+      backfillAuditHashes();
     }
   }
 } catch {

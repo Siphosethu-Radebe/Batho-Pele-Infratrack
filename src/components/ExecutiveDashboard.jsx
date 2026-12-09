@@ -71,6 +71,9 @@ export default function ExecutiveDashboard({
   const [retentionBusyCert, setRetentionBusyCert] = useState(null);
   const [crewStatusBusyId, setCrewStatusBusyId] = useState(null);
   const [actionBanner, setActionBanner] = useState(null);
+  const [auditChainReport, setAuditChainReport] = useState(null);
+  const [verifyingChain, setVerifyingChain] = useState(false);
+  const [escalatingSla, setEscalatingSla] = useState(false);
 
   const [search, setSearch] = useState(initialSearch);
   React.useEffect(() => {
@@ -199,6 +202,37 @@ export default function ExecutiveDashboard({
       showBanner('error', err.message);
     } finally {
       setCrewStatusBusyId(null);
+    }
+  };
+
+  const handleVerifyAuditChain = async () => {
+    setVerifyingChain(true);
+    try {
+      const res = await api.verifyAuditChain();
+      setAuditChainReport(res.chain);
+    } catch (err) {
+      showBanner('error', err.message);
+    } finally {
+      setVerifyingChain(false);
+    }
+  };
+
+  const handleEscalateSla = async () => {
+    setEscalatingSla(true);
+    setActionBanner(null);
+    try {
+      const res = await api.escalateSlaBreaches();
+      showBanner(
+        res.newly_escalated > 0 ? 'error' : 'success',
+        res.newly_escalated > 0
+          ? `SLA Escalation Engine escalated ${res.newly_escalated} overdue job(s) to CRITICAL priority and logged AGSA audit records.`
+          : `Scanned ${res.scanned_overdue} overdue SLA job(s) — all are already escalated to CRITICAL priority.`
+      );
+      await onRefresh();
+    } catch (err) {
+      showBanner('error', err.message);
+    } finally {
+      setEscalatingSla(false);
     }
   };
 
@@ -403,6 +437,34 @@ export default function ExecutiveDashboard({
       {/* TAB 1: COMMAND MAP & WORK ORDERS */}
       {subTab === 'COMMAND' && (
         <div className="space-y-5">
+          {(kpis.sla_breached_count || 0) > 0 && (
+            <div className="bg-[#FEF2F2] border border-[#FECACA] border-l-4 border-l-[#C81E1E] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#991B1B] font-semibold">
+                <Clock className="w-4 h-4 text-[#C81E1E] shrink-0" />
+                <span>
+                  <b>SLA Breach Monitor:</b> {kpis.sla_breached_count} active work order(s) have exceeded their contracted municipal SLA turnaround window.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('SLA_BREACHED')}
+                  className="px-2.5 py-1 bg-white hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] font-bold text-[11px] rounded-[2px] cursor-pointer"
+                >
+                  Filter Overdue ({kpis.sla_breached_count})
+                </button>
+                <button
+                  type="button"
+                  disabled={escalatingSla}
+                  onClick={handleEscalateSla}
+                  className="px-3 py-1 bg-[#C81E1E] hover:bg-[#991B1B] disabled:opacity-50 text-white font-bold text-[11px] rounded-[2px] cursor-pointer"
+                >
+                  {escalatingSla ? 'Escalating…' : 'Escalate Overdue SLAs to CRITICAL'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
             <div className="xl:col-span-8">
               <MunicipalMap
@@ -1308,11 +1370,56 @@ export default function ExecutiveDashboard({
 
       {/* TAB 6: MFMA AUDIT TRAIL */}
       {subTab === 'AUDIT' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">MFMA & Auditor-General (AGSA) Immutable Audit Ledger</h2>
-            <span className="text-xs font-mono text-slate-500">{auditLogs.length} events</span>
+        <div className="bg-white rounded-[3px] border border-[#DCE3EC] shadow-2xs overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-[#DCE3EC] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-[#003A70]">
+                MFMA &amp; Auditor-General (AGSA) Tamper-Evident Hash-Chained Audit Ledger
+              </h2>
+              <p className="text-[11px] text-[#525866]">
+                Every event links cryptographically to the previous record&apos;s SHA-256 digest so deletions or edits are immediately detectable.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono text-slate-500">{auditLogs.length} events</span>
+              <button
+                type="button"
+                disabled={verifyingChain}
+                onClick={handleVerifyAuditChain}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-50 text-white text-xs font-bold rounded-[2px] cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {verifyingChain ? 'Verifying SHA-256 Chain…' : 'Verify Audit Chain Integrity (AGSA)'}
+              </button>
+            </div>
           </div>
+
+          {auditChainReport && (
+            <div
+              className={`px-4 py-3 border-b text-xs flex flex-wrap items-center justify-between gap-2 ${
+                auditChainReport.intact
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  : 'bg-red-50 border-red-200 text-red-900'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-bold">
+                {auditChainReport.intact ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : (
+                  <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
+                )}
+                <span>
+                  {auditChainReport.intact
+                    ? `CRYPTOGRAPHIC CHAIN INTACT ✓ — ${auditChainReport.verified_entries} / ${auditChainReport.total_entries} audit entries verified with ZERO tampering.`
+                    : `CHAIN BREAK DETECTED at Entry #${auditChainReport.broken_at_id}! Possible unauthorized database tampering.`}
+                </span>
+              </div>
+              <span className="font-mono text-[10px] bg-white px-2 py-0.5 border border-slate-200">
+                HEAD SHA-256: {String(auditChainReport.head_hash || '').slice(0, 18)}…
+              </span>
+            </div>
+          )}
+
           <div className="divide-y divide-slate-100">
             {auditLogs.map((log) => (
               <div key={log.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50">
@@ -1333,12 +1440,17 @@ export default function ExecutiveDashboard({
                       <button
                         type="button"
                         onClick={() => setVerifyModalOrderId(log.work_order_id)}
-                        className="font-mono text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+                        className="font-mono text-xs font-bold text-[#0066B3] hover:underline cursor-pointer"
                       >
                         {log.work_order_id}
                       </button>
                     )}
                     <span className="text-xs font-semibold text-slate-800">{log.actor}</span>
+                    {log.entry_hash && (
+                      <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0] rounded-[2px]">
+                        SHA-256: {log.entry_hash.slice(0, 12)}…
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-600">{log.details}</p>
                 </div>

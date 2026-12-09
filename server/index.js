@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
-import { db, UPLOADS_DIR, logAudit } from './db.js';
+import { db, UPLOADS_DIR, logAudit, verifyAuditChain } from './db.js';
 import { seedDatabase, buildCouncillorWhatsAppMessage } from './seed.js';
 import {
   evaluateWorkOrderFraud,
@@ -75,7 +75,7 @@ function maskPhonePopia(phone = '') {
 const sseClients = new Set();
 
 function broadcastLiveEvent(type, payload = {}) {
-  const frame = `event: ${type}\ndata: ${JSON.stringify({ type, timestamp: new Date().toISOString(), ...payload })}\n\n`;
+  const frame = `data: ${JSON.stringify({ type, timestamp: new Date().toISOString(), payload })}\n\n`;
   for (const res of sseClients) {
     try {
       res.write(frame);
@@ -103,7 +103,7 @@ app.get('/api/events', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
-  res.write(`event: CONNECTED\ndata: ${JSON.stringify({ status: 'live', clients: sseClients.size + 1 })}\n\n`);
+  res.write(`data: ${JSON.stringify({ type: 'CONNECTED', status: 'live', clients: sseClients.size + 1 })}\n\n`);
   sseClients.add(res);
   const keepAlive = setInterval(() => {
     try {
@@ -1109,6 +1109,8 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
     invoice_number,
     crew_id,
     offline_queued = false,
+    foreman_signature_data_url,
+    boq_items,
   } = req.body || {};
 
   const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
@@ -1183,12 +1185,22 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
     const finalClaimed = Number(claimed_cost_zar) > 0 ? Number(claimed_cost_zar) : wo.estimated_cost_zar;
     const finalInvoice = invoice_number || wo.invoice_number || `INV-${wo.id.replace('WO-', '')}`;
     const finalMaterials = materials_used || wo.materials_used || 'Standard municipal repair consumables';
+    let signatureUrl = wo.foreman_signature_url || null;
+    if (foreman_signature_data_url && String(foreman_signature_data_url).startsWith('data:image/')) {
+      try {
+        signatureUrl = saveUploadedBase64Photo(foreman_signature_data_url, `${wo.id}_sig`).url;
+      } catch {
+        signatureUrl = null;
+      }
+    }
+    const boqJson = Array.isArray(boq_items) && boq_items.length > 0 ? JSON.stringify(boq_items) : wo.boq_json || null;
 
     db.prepare(`
       UPDATE work_orders
       SET after_photo_url = ?, after_lat = ?, after_lng = ?, after_captured_at = ?,
           after_distance_m = ?, after_hash = ?, after_capture_source = ?, completed_at = ?,
-          materials_used = ?, claimed_cost_zar = ?, invoice_number = ?
+          materials_used = ?, claimed_cost_zar = ?, invoice_number = ?,
+          foreman_signature_url = ?, boq_json = ?
       WHERE id = ?
     `).run(
       photoAsset.url,
@@ -1202,6 +1214,8 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
       finalMaterials,
       finalClaimed,
       finalInvoice,
+      signatureUrl,
+      boqJson,
       wo.id
     );
 
@@ -1704,6 +1718,219 @@ app.get('/api/audit-logs', (req, res) => {
   const limit = Math.min(200, Number(req.query.limit) || 60);
   const logs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT ?').all(limit);
   res.json({ audit_logs: logs });
+});
+
+// AGSA Cryptographic Hash-Chain Ledger Verification
+app.get('/api/audit-logs/verify-chain', (_req, res) => {
+  const report = verifyAuditChain();
+  res.json({ chain: report });
+});
+
+// SAP / Sebata / Munsoft ERP Invoice Batch Gatekeeper Reconciliation
+app.post('/api/erp/validate-batch', (req, res) => {
+  const { erp_system = 'SAP S/4HANA / Sebata mSCOA', invoices } = req.body || {};
+  const allOrders = getAllEnrichedWorkOrders();
+  const certs = db.prepare('SELECT * FROM certificates').all();
+  const certByWo = new Map(certs.map((c) => [c.work_order_id, c]));
+
+  const inputItems =
+    Array.isArray(invoices) && invoices.length > 0
+      ? invoices
+      : allOrders
+          .filter((o) => o.claimed_cost_zar > 0 || o.invoice_number || o.status === 'FLAGGED_FRAUD' || o.status === 'VERIFIED')
+          .map((o) => ({
+            work_order_id: o.id,
+            invoice_number: o.invoice_number || `INV-${o.id.replace('WO-', '')}`,
+            claimed_amount_zar: o.claimed_cost_zar || o.estimated_cost_zar || 0,
+          }));
+
+  const results = [];
+  let totalClaimed = 0;
+  let totalApprovedNet = 0;
+  let totalRetention = 0;
+  let totalBlocked = 0;
+
+  for (const item of inputItems) {
+    const wo = allOrders.find((o) => o.id === item.work_order_id || o.invoice_number === item.invoice_number);
+    const claimed = Number(item.claimed_amount_zar || wo?.claimed_cost_zar || wo?.estimated_cost_zar || 0);
+    totalClaimed += claimed;
+
+    if (!wo) {
+      totalBlocked += claimed;
+      results.push({
+        invoice_number: item.invoice_number || 'UNKNOWN',
+        work_order_id: item.work_order_id || 'UNMATCHED',
+        contractor_name: 'Unregistered Supplier',
+        mscoa_vote_code: 'UNMAPPED',
+        claimed_amount_zar: claimed,
+        approved_net_eft_zar: 0,
+        retention_10pct_zar: 0,
+        decision: 'BLOCKED_NO_WORK_ORDER',
+        reason: 'No matching verified municipal work order exists in Batho Pele InfraTrack.',
+      });
+      continue;
+    }
+
+    const cert = certByWo.get(wo.id);
+    if (wo.status === 'FLAGGED_FRAUD' || wo.invoice_status === 'BLOCKED_AUDIT') {
+      totalBlocked += claimed;
+      results.push({
+        invoice_number: item.invoice_number || wo.invoice_number || '—',
+        work_order_id: wo.id,
+        contractor_name: wo.crew_name || 'Unassigned',
+        csd_number: wo.crew_csd_number || '',
+        mscoa_vote_code: wo.mscoa_vote_code || '0140-2210-RDS',
+        claimed_amount_zar: claimed,
+        approved_net_eft_zar: 0,
+        retention_10pct_zar: 0,
+        decision: 'BLOCKED_FRAUD_FREEZE',
+        reason: `Ghost-billing freeze (${wo.fraud_flags.map((f) => f.code).join(', ') || 'AUDIT_HOLD'}). Referred to SIU/AGSA.`,
+      });
+    } else if (wo.crew_csd_tax_status === 'NON_COMPLIANT') {
+      totalBlocked += claimed;
+      results.push({
+        invoice_number: item.invoice_number || wo.invoice_number || '—',
+        work_order_id: wo.id,
+        contractor_name: wo.crew_name || 'Unassigned',
+        csd_number: wo.crew_csd_number || '',
+        mscoa_vote_code: wo.mscoa_vote_code || '0140-2210-RDS',
+        claimed_amount_zar: claimed,
+        approved_net_eft_zar: 0,
+        retention_10pct_zar: 0,
+        decision: 'BLOCKED_SARS_TAX',
+        reason: 'MFMA SCM Reg. 43: Supplier SARS Tax Pin is NON-COMPLIANT on National Treasury CSD.',
+      });
+    } else if ((wo.resident_disputes || 0) > 0 && wo.status !== 'VERIFIED') {
+      totalBlocked += claimed;
+      results.push({
+        invoice_number: item.invoice_number || wo.invoice_number || '—',
+        work_order_id: wo.id,
+        contractor_name: wo.crew_name || 'Unassigned',
+        csd_number: wo.crew_csd_number || '',
+        mscoa_vote_code: wo.mscoa_vote_code || '0140-2210-RDS',
+        claimed_amount_zar: claimed,
+        approved_net_eft_zar: 0,
+        retention_10pct_zar: 0,
+        decision: 'HELD_RESIDENT_DISPUTE',
+        reason: `Payout held: ${wo.resident_disputes} resident Crowd-QA quality dispute(s) pending inspection.`,
+      });
+    } else if (!cert || wo.status !== 'VERIFIED') {
+      totalBlocked += claimed;
+      results.push({
+        invoice_number: item.invoice_number || wo.invoice_number || '—',
+        work_order_id: wo.id,
+        contractor_name: wo.crew_name || 'Unassigned',
+        csd_number: wo.crew_csd_number || '',
+        mscoa_vote_code: wo.mscoa_vote_code || '0140-2210-RDS',
+        claimed_amount_zar: claimed,
+        approved_net_eft_zar: 0,
+        retention_10pct_zar: 0,
+        decision: 'BLOCKED_NO_CERTIFICATE',
+        reason: `Missing MFMA Sec. 65 Completion Certificate (current work status: ${wo.status}).`,
+      });
+    } else {
+      const integrity = verifyCertificateIntegrity(cert);
+      if (!integrity.valid) {
+        totalBlocked += claimed;
+        results.push({
+          invoice_number: cert.invoice_number || item.invoice_number,
+          work_order_id: wo.id,
+          contractor_name: cert.contractor_name,
+          csd_number: cert.csd_number,
+          mscoa_vote_code: cert.mscoa_vote_code,
+          claimed_amount_zar: claimed,
+          approved_net_eft_zar: 0,
+          retention_10pct_zar: 0,
+          decision: 'BLOCKED_SEAL_MISMATCH',
+          reason: integrity.reason,
+        });
+      } else {
+        const net = cert.net_payable_zar || Math.round(cert.verified_amount_zar * 0.9);
+        const ret = cert.retention_held_zar || (cert.verified_amount_zar - net);
+        totalApprovedNet += net;
+        totalRetention += ret;
+        results.push({
+          invoice_number: cert.invoice_number || item.invoice_number,
+          work_order_id: wo.id,
+          certificate_number: cert.cert_number,
+          contractor_name: cert.contractor_name,
+          csd_number: cert.csd_number,
+          mscoa_vote_code: cert.mscoa_vote_code,
+          claimed_amount_zar: claimed,
+          approved_net_eft_zar: net,
+          retention_10pct_zar: ret,
+          decision: 'APPROVED_EFT_90PCT',
+          reason: `Seal ${cert.cert_number} verified (20m GPS + Live Cam + SARS Tax Compliant). 90% EFT cleared; 10% held.`,
+        });
+      }
+    }
+  }
+
+  const batchRef = `EFT-MSCOA-${Date.now().toString().slice(-6)}`;
+  const batchHash = sha256Hex(JSON.stringify({ batchRef, erp_system, totalApprovedNet, totalBlocked, count: results.length }));
+
+  logAudit({
+    actor: req.user?.name || 'Municipal Finance ERP Gate',
+    actorRole: req.user?.title || erp_system,
+    action: 'ERP_EFT_BATCH_VALIDATED',
+    severity: totalBlocked > 0 ? 'WARNING' : 'SUCCESS',
+    details: `${erp_system} batch ${batchRef}: ${results.filter((r) => r.decision === 'APPROVED_EFT_90PCT').length} cleared (Net R${totalApprovedNet.toLocaleString()}), ${results.filter((r) => r.decision !== 'APPROVED_EFT_90PCT').length} blocked (R${totalBlocked.toLocaleString()}).`,
+  });
+
+  res.json({
+    batch: {
+      batch_ref: batchRef,
+      erp_system,
+      validated_at: new Date().toISOString(),
+      batch_sha256: batchHash,
+      total_invoices: results.length,
+      approved_count: results.filter((r) => r.decision === 'APPROVED_EFT_90PCT').length,
+      blocked_count: results.filter((r) => r.decision !== 'APPROVED_EFT_90PCT').length,
+      total_claimed_zar: totalClaimed,
+      total_approved_net_eft_zar: totalApprovedNet,
+      total_retention_held_zar: totalRetention,
+      total_blocked_zar: totalBlocked,
+      lines: results,
+    },
+  });
+});
+
+// Automated SLA Breach Scanner & Escalation Engine
+app.post('/api/sla/escalate-breaches', (req, res) => {
+  const allOrders = getAllEnrichedWorkOrders();
+  const overdue = allOrders.filter(
+    (o) => !['VERIFIED', 'FLAGGED_FRAUD'].includes(o.status) && o.sla_breached
+  );
+  const escalated = [];
+
+  for (const wo of overdue) {
+    if (wo.priority !== 'CRITICAL') {
+      db.prepare('UPDATE work_orders SET priority = ? WHERE id = ?').run('CRITICAL', wo.id);
+      logAudit({
+        workOrderId: wo.id,
+        crewId: wo.assigned_crew_id,
+        actor: req.user?.name || 'SLA Escalation Engine',
+        actorRole: req.user?.title || 'Automated Municipal SLA Monitor',
+        action: 'SLA_BREACH_AUTO_ESCALATED',
+        severity: 'CRITICAL',
+        details: `${wo.id} (${wo.street_address}, Ward ${wo.ward_number}) breached ${wo.sla_hours}h SLA (${wo.elapsed_hours}h elapsed). Escalated ${wo.priority} -> CRITICAL.`,
+      });
+      escalated.push({ id: wo.id, ward_number: wo.ward_number, elapsed_hours: wo.elapsed_hours, sla_hours: wo.sla_hours });
+    }
+  }
+
+  if (escalated.length > 0) {
+    broadcastLiveEvent('SLA_ESCALATED', {
+      escalated_count: escalated.length,
+      summary: `SLA Engine escalated ${escalated.length} overdue work order(s) to CRITICAL priority`,
+    });
+  }
+
+  res.json({
+    scanned_overdue: overdue.length,
+    newly_escalated: escalated.length,
+    escalated_orders: escalated,
+  });
 });
 
 app.get('/api/reports/export', (_req, res) => {

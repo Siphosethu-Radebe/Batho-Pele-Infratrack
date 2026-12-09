@@ -418,6 +418,18 @@ export default function VerificationModal({
                       <span className="text-slate-500">Certificate Ref</span>
                       <span className="font-mono font-bold text-emerald-800">{wo.certificate_number || 'LOCKED'}</span>
                     </div>
+                    {wo.foreman_signature_url && (
+                      <div className="pt-2 border-t border-slate-100">
+                        <span className="text-[10px] font-bold uppercase text-[#003A70] block mb-1">
+                          Foreman Digital Sign-Off ✓
+                        </span>
+                        <img
+                          src={wo.foreman_signature_url}
+                          alt="Foreman digital signature"
+                          className="h-12 w-full object-contain bg-[#F8FAFC] border border-[#DCE3EC] rounded p-1"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -16,12 +16,16 @@ import {
   Globe,
   Clock,
   ShieldOff,
+  PenTool,
+  Calculator,
+  Trash2,
 } from 'lucide-react';
 import {
   api,
   CATEGORY_META,
   STATUS_META,
   FIELD_LANGUAGES,
+  BOQ_RATE_CARD,
   formatZar,
   haversineMetersClient,
 } from '../api.js';
@@ -59,6 +63,11 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
   const [simulateFastRush, setSimulateFastRush] = useState(false);
   const [materials, setMaterials] = useState('1.8 tons hot-mix asphalt, bitumen tack coat, roller compaction');
   const [claimedCost, setClaimedCost] = useState('');
+  const [boqQty, setBoqQty] = useState({});
+  const [showBoqCalc, setShowBoqCalc] = useState(true);
+  const sigCanvasRef = useRef(null);
+  const sigDrawingRef = useRef(false);
+  const [hasSignature, setHasSignature] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -96,9 +105,74 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
     setPhotoPreview(null);
     setSimulateDuplicate(false);
     setSimulateFastRush(false);
+    setBoqQty({});
+    setHasSignature(false);
     setFeedback(null);
     stopCamera();
   }, [activeOrder?.id, selectedCrewId]);
+
+  const rateItems = BOQ_RATE_CARD[activeOrder?.category] || BOQ_RATE_CARD.POTHOLE;
+
+  const updateBoqItemQty = (itemCode, delta) => {
+    setBoqQty((prev) => {
+      const nextVal = Math.max(0, (prev[itemCode] || 0) + delta);
+      const next = { ...prev, [itemCode]: nextVal };
+      const chosen = rateItems.filter((it) => (next[it.code] || 0) > 0);
+      if (chosen.length > 0) {
+        const total = chosen.reduce((s, it) => s + it.rate_zar * (next[it.code] || 0), 0);
+        setClaimedCost(String(total));
+        setMaterials(chosen.map((it) => `${next[it.code]}x ${it.name} (${it.code})`).join(', '));
+      }
+      return next;
+    });
+  };
+
+  const getSigPoint = (e) => {
+    const canvas = sigCanvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) * canvas.width) / rect.width,
+      y: ((e.clientY - rect.top) * canvas.height) / rect.height,
+    };
+  };
+
+  const handleSigPointerDown = (e) => {
+    const canvas = sigCanvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture?.(e.pointerId);
+    const ctx = canvas.getContext('2d');
+    const pt = getSigPoint(e);
+    ctx.strokeStyle = '#003A70';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    sigDrawingRef.current = true;
+    setHasSignature(true);
+  };
+
+  const handleSigPointerMove = (e) => {
+    if (!sigDrawingRef.current || !sigCanvasRef.current) return;
+    const ctx = sigCanvasRef.current.getContext('2d');
+    const pt = getSigPoint(e);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+  };
+
+  const handleSigPointerUp = () => {
+    sigDrawingRef.current = false;
+  };
+
+  const clearSignature = () => {
+    const canvas = sigCanvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setHasSignature(false);
+  };
 
   const stopCamera = () => {
     streamRef.current?.getTracks()?.forEach((tr) => tr.stop());
@@ -244,6 +318,15 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
         ? new Date(new Date(activeOrder.before_captured_at).getTime() + 2 * 60000).toISOString()
         : new Date().toISOString();
 
+    const boqItemsPayload = rateItems
+      .filter((it) => (boqQty[it.code] || 0) > 0)
+      .map((it) => ({ ...it, qty: boqQty[it.code], subtotal_zar: it.rate_zar * boqQty[it.code] }));
+
+    const sigDataUrl =
+      stage === 'AFTER' && hasSignature && sigCanvasRef.current
+        ? sigCanvasRef.current.toDataURL('image/png')
+        : undefined;
+
     const payload = {
       workOrderId: activeOrder.id,
       stage,
@@ -257,6 +340,8 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
       materials_used: materials,
       claimed_cost_zar: stage === 'AFTER' ? Number(claimedCost) : undefined,
       crew_id: selectedCrewId,
+      boq_items: stage === 'AFTER' && boqItemsPayload.length > 0 ? boqItemsPayload : undefined,
+      foreman_signature_data_url: sigDataUrl,
     };
 
     if (offlineMode) {
@@ -645,7 +730,7 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                           lang === 'ICONS' ? 'text-base' : 'text-xs'
                         }`}
                       >
-                        <Camera className="w-4 h-4 text-[#003A70]" />
+                        <Camera className="w-4 h-4 text-white" />
                         {t.openCamera}
                       </button>
                       {cameraError && (
@@ -660,13 +745,58 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                   )}
                 </div>
 
-                {/* Materials & Invoice Claim (AFTER stage) */}
+                {/* Materials, Official BoQ Rate-Card Calculator & Foreman Digital Signature (AFTER stage) */}
                 {stage === 'AFTER' && (
-                  <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
-                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <Wrench className="w-3.5 h-3.5 text-slate-700" />
-                      {t.materialsLabel} & {t.claimLabel}
+                  <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-[#003A70] flex items-center gap-1.5">
+                        <Calculator className="w-3.5 h-3.5 text-[#0066B3]" />
+                        <span>Schedule-of-Rates (BoQ) &amp; {t.claimLabel}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowBoqCalc((v) => !v)}
+                        className="text-[10px] font-bold text-[#0066B3] hover:underline cursor-pointer"
+                      >
+                        {showBoqCalc ? 'Hide Rates' : 'Show Rates'}
+                      </button>
                     </div>
+
+                    {showBoqCalc && (
+                      <div className="space-y-1.5 bg-[#F8FAFC] border border-[#DCE3EC] rounded-lg p-2">
+                        {rateItems.map((it) => {
+                          const qty = boqQty[it.code] || 0;
+                          return (
+                            <div key={it.code} className="flex items-center justify-between gap-2 text-[11px]">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-slate-800 truncate">{it.name}</div>
+                                <div className="font-mono text-[9px] text-slate-500">
+                                  {it.code} • {formatZar(it.rate_zar)}/{it.unit}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => updateBoqItemQty(it.code, -1)}
+                                  className="w-6 h-6 rounded bg-white border border-slate-300 font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                >
+                                  −
+                                </button>
+                                <span className="w-5 text-center font-mono font-bold text-[#003A70]">{qty}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateBoqItemQty(it.code, 1)}
+                                  className="w-6 h-6 rounded bg-[#003A70] text-white font-bold hover:bg-[#0066B3] cursor-pointer"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <input
                       type="text"
                       value={materials}
@@ -675,7 +805,7 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                     />
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-500">
-                        Approved Est: {formatZar(activeOrder.estimated_cost_zar)}
+                        Approved Est: <b>{formatZar(activeOrder.estimated_cost_zar)}</b>
                       </span>
                       <input
                         type="number"
@@ -683,6 +813,46 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], onRefresh
                         onChange={(e) => setClaimedCost(e.target.value)}
                         className="w-32 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono font-bold text-right"
                       />
+                    </div>
+                    {Number(claimedCost) > activeOrder.estimated_cost_zar * 1.25 && (
+                      <div className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">
+                        Warning: Claim exceeds COLTO/MFMA rate-card by &gt;25% — will trigger automated Cost Variance audit flag!
+                      </div>
+                    )}
+
+                    {/* Foreman Digital Sign-Off Pad */}
+                    <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-[#003A70] flex items-center gap-1">
+                          <PenTool className="w-3.5 h-3.5 text-[#0066B3]" />
+                          Foreman Digital Sign-Off ({currentCrew?.lead_name || 'Site Lead'})
+                        </span>
+                        {hasSignature && (
+                          <button
+                            type="button"
+                            onClick={clearSignature}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-red-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" /> Clear
+                          </button>
+                        )}
+                      </div>
+                      <canvas
+                        ref={sigCanvasRef}
+                        width={320}
+                        height={88}
+                        onPointerDown={handleSigPointerDown}
+                        onPointerMove={handleSigPointerMove}
+                        onPointerUp={handleSigPointerUp}
+                        onPointerLeave={handleSigPointerUp}
+                        className="w-full h-[88px] bg-[#F8FAFC] border border-dashed border-[#003A70]/50 rounded-lg touch-none cursor-crosshair"
+                      />
+                      <div className="text-[10px] text-slate-500 flex items-center justify-between">
+                        <span>Sign above to certify physical completion on site</span>
+                        <span className={`font-mono font-bold ${hasSignature ? 'text-emerald-700' : 'text-slate-400'}`}>
+                          {hasSignature ? 'SIGNED ✓' : 'Optional'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 )}

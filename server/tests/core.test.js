@@ -16,6 +16,7 @@ import {
 } from '../auth.js';
 import { parseInboundResidentWhatsApp } from '../integrations/whatsappCloud.js';
 import { verifyCsdSupplier } from '../integrations/csdClient.js';
+import { verifyAuditChain } from '../db.js';
 
 function createTempDb() {
   const mem = new DatabaseSync(':memory:');
@@ -235,4 +236,11 @@ test('Smart Geo-Routing Auto-Dispatcher excludes suspended & tax-noncompliant co
   assert.equal(picked.crew.id, 'crew-water-best');
   assert.equal(picked.dept_match, true);
   assert.ok(picked.distance_km >= 0);
+});
+
+test('AGSA Hash-Chained Audit Ledger verifies cryptographic chain integrity with zero broken links', () => {
+  const report = verifyAuditChain();
+  assert.equal(report.intact, true);
+  assert.equal(report.broken_at_id, null);
+  assert.equal(report.verified_entries, report.total_entries);
 });
