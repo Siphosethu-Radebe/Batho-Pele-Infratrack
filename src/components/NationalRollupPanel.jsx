@@ -160,12 +160,12 @@ export default function NationalRollupPanel() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#0F172A] text-white text-[10px] font-bold uppercase">
-                <th className="py-2.5 px-4">Municipality / SOE Node</th>
-                <th className="py-2.5 px-3">Province &amp; ERP</th>
-                <th className="py-2.5 px-3 text-center">SLA %</th>
-                <th className="py-2.5 px-3 text-right">Certified Spend</th>
-                <th className="py-2.5 px-4">Ghost-Billing Prevented</th>
-                <th className="py-2.5 px-3 text-center">Restricted</th>
+                <th className="py-2.5 px-3">Municipality / SOE Node</th>
+                <th className="py-2.5 px-2.5">Province &amp; ERP</th>
+                <th className="py-2.5 px-2 text-center">SLA</th>
+                <th className="py-2.5 px-2.5 text-right">Certified Spend</th>
+                <th className="py-2.5 px-3">Ghost-Billing Blocked</th>
+                <th className="py-2.5 px-2.5 text-center">Restricted</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
@@ -174,38 +174,38 @@ export default function NationalRollupPanel() {
                 const pct = Math.max(5, Math.round(((m.blocked_fraud_zar || 0) / maxBlocked) * 100));
                 return (
                   <tr key={m.code} className={isLive ? 'bg-[#EDF4FA]/60' : 'hover:bg-slate-50'}>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-[#003A70] text-white">
                           {m.code}
                         </span>
                         <span className="font-bold text-[#0F172A]">{m.name}</span>
                         {isLive && (
                           <span className="font-mono text-[9px] font-black px-1.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300">
-                            LIVE SQLITE NODE
+                            LIVE SQLITE
                           </span>
                         )}
                       </div>
                       <div className="text-[11px] text-[#525866] mt-0.5">{m.corridors}</div>
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-2.5 px-2.5">
                       <div className="font-semibold text-[#0F172A]">{m.province}</div>
                       <div className="font-mono text-[10px] text-[#0066B3]">{m.erp_connector}</div>
                     </td>
-                    <td className="py-3 px-3 text-center font-mono font-bold text-[#003A70]">{m.sla_pct}%</td>
-                    <td className="py-3 px-3 text-right font-mono font-semibold text-[#0F172A]">
+                    <td className="py-2.5 px-2 text-center font-mono font-bold text-[#003A70]">{m.sla_pct}%</td>
+                    <td className="py-2.5 px-2.5 text-right font-mono font-semibold text-[#0F172A] whitespace-nowrap">
                       {formatZar(m.verified_spend_zar)}
                       <div className="text-[10px] text-[#64748B]">{m.certified_repairs} certified</div>
                     </td>
-                    <td className="py-3 px-4 min-w-[200px]">
-                      <div className="font-mono font-extrabold text-[#C81E1E]">
+                    <td className="py-2.5 px-3 min-w-[140px]">
+                      <div className="font-mono font-extrabold text-[#C81E1E] whitespace-nowrap">
                         {formatZar(m.blocked_fraud_zar)}
                       </div>
                       <div className="w-full bg-[#FEF2F2] h-1.5 mt-1 overflow-hidden">
                         <div className="h-full bg-[#C81E1E]" style={{ width: `${pct}%` }} />
                       </div>
                     </td>
-                    <td className="py-3 px-3 text-center font-mono font-bold text-[#991B1B]">
+                    <td className="py-2.5 px-2.5 text-center font-mono font-bold text-[#991B1B]">
                       {m.restricted_contractors}
                     </td>
                   </tr>

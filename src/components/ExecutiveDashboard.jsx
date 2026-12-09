@@ -2,41 +2,31 @@ import React, { useState } from 'react';
 import {
   ShieldAlert,
   CheckCircle2,
-  Clock,
   Plus,
   Download,
   Search,
   MapPin,
   Eye,
-  BarChart3,
-  ClipboardCheck,
   Users,
-  FileText,
-  AlertOctagon,
-  Building2,
   Award,
   MessageCircle,
   Printer,
-  Lock,
-  Cloud,
   Zap,
   FileWarning,
   ShieldCheck,
   ShieldOff,
   X,
   Gavel,
-  Globe2,
+  ChevronDown,
+  Settings,
   Play,
 } from 'lucide-react';
 import {
   api,
   CATEGORY_META,
   STATUS_META,
-  INVOICE_META,
-  CLIENT_ENTITIES,
   formatZar,
   formatDateTime,
-  formatTimeAgo,
 } from '../api.js';
 import MunicipalMap from './MunicipalMap.jsx';
 import VerificationModal from './VerificationModal.jsx';
@@ -48,8 +38,19 @@ import MayCoBriefModal from './MayCoBriefModal.jsx';
 import ForensicDossierModal from './ForensicDossierModal.jsx';
 import PenaltyBlacklistModal from './PenaltyBlacklistModal.jsx';
 import NationalRollupPanel from './NationalRollupPanel.jsx';
+import AdminGovernancePanel from './AdminGovernancePanel.jsx';
 import ExecutivePitchTour, { PITCH_STEPS } from './ExecutivePitchTour.jsx';
-import AnimatedCounter from './AnimatedCounter.jsx';
+
+const SIMPLE_STATUS = {
+  FLAGGED_FRAUD: { label: 'Blocked (Fake Claim)', cls: 'bg-red-50 text-[#C81E1E] border-red-200 font-bold' },
+  PENDING_VERIFICATION: { label: 'Needs Check', cls: 'bg-amber-50 text-amber-900 border-amber-300 font-bold' },
+  PMU_TECH_APPROVED: { label: 'Ready for CFO Pay', cls: 'bg-[#EDF4FA] text-[#003A70] border-[#0066B3] font-bold' },
+  REPORTED: { label: 'Unassigned', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
+  DISPATCHED: { label: 'Assigned', cls: 'bg-blue-50 text-[#0066B3] border-blue-200' },
+  IN_PROGRESS: { label: 'Crew On-Site', cls: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
+  VERIFIED: { label: 'Approved & Paid', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold' },
+  REJECTED: { label: 'Sent Back', cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+};
 
 export default function ExecutiveDashboard({
   summary,
@@ -64,86 +65,59 @@ export default function ExecutiveDashboard({
   onOpenVerifier,
   onCloseVerifier,
 }) {
-  const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT | INTEGRATIONS | NATIONAL
-  const [clientEntityFilter, setClientEntityFilter] = useState('ALL');
+  // ONLY 4 clear top-level sections: JOBS | PAYMENTS | CONTRACTORS | ADMIN
+  const [subTab, setSubTab] = useState('JOBS');
+  const [adminView, setAdminView] = useState('GOVERNANCE'); // GOVERNANCE | SECURITY_ERP | AUDIT | NATIONAL
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [verifyModalOrderId, setVerifyModalOrderId] = useState(null);
   const [dossierOrderId, setDossierOrderId] = useState(null);
   const [penaltyCrewId, setPenaltyCrewId] = useState(null);
-  const [pitchStepIdx, setPitchStepIdx] = useState(null);
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [activeCertificate, setActiveCertificate] = useState(null);
   const [activeWhatsAppItem, setActiveWhatsAppItem] = useState(null);
   const [mayCoBriefOpen, setMayCoBriefOpen] = useState(false);
-  const [verifyingCsdId, setVerifyingCsdId] = useState(null);
-  const [autoDispatchingId, setAutoDispatchingId] = useState(null);
-  const [retentionBusyCert, setRetentionBusyCert] = useState(null);
-  const [crewStatusBusyId, setCrewStatusBusyId] = useState(null);
-  const [actionBanner, setActionBanner] = useState(null);
-  const [auditChainReport, setAuditChainReport] = useState(null);
-  const [verifyingChain, setVerifyingChain] = useState(false);
-  const [escalatingSla, setEscalatingSla] = useState(false);
+  const [pitchStepIdx, setPitchStepIdx] = useState(null);
 
   const [search, setSearch] = useState(initialSearch);
   React.useEffect(() => {
     if (initialSearch) setSearch(initialSearch);
   }, [initialSearch]);
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [wardFilter, setWardFilter] = useState('ALL');
-  const [quickAssigningId, setQuickAssigningId] = useState(null);
+  const [autoDispatchingId, setAutoDispatchingId] = useState(null);
+  const [retentionBusyCert, setRetentionBusyCert] = useState(null);
+  const [crewStatusBusyId, setCrewStatusBusyId] = useState(null);
+  const [actionBanner, setActionBanner] = useState(null);
+  const [auditChainReport, setAuditChainReport] = useState(null);
+  const [verifyingChain, setVerifyingChain] = useState(false);
 
   const kpis = summary?.kpis || {};
   const wards = summary?.wards || [];
-  const byCategory = summary?.by_category || [];
 
-  const entityScopedOrders =
-    clientEntityFilter === 'ALL'
-      ? workOrders
-      : workOrders.filter((wo) => wo.client_entity === clientEntityFilter);
-
-  const filteredOrders = entityScopedOrders.filter((wo) => {
-    if (statusFilter === 'SLA_BREACHED') {
-      if (!wo.sla_breached) return false;
-    } else if (statusFilter !== 'ALL' && wo.status !== statusFilter) {
-      return false;
-    }
-    if (wardFilter !== 'ALL' && String(wo.ward_number) !== String(wardFilter)) return false;
+  const filteredOrders = workOrders.filter((wo) => {
+    if (statusFilter !== 'ALL' && wo.status !== statusFilter) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      return [wo.id, wo.case_number, wo.title, wo.suburb, wo.street_address, wo.crew_name, wo.crew_csd_number, wo.client_entity]
+      return [wo.id, wo.case_number, wo.title, wo.suburb, wo.street_address, wo.crew_name, wo.client_entity]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     }
     return true;
   });
 
-  const certifiedBatchTotalZar = certificates.reduce((s, c) => s + (c.verified_amount_zar || 0), 0);
-  const certifiedNetPayableZar = certificates.reduce((s, c) => s + (c.net_payable_zar || c.verified_amount_zar || 0), 0);
-  const certifiedRetentionZar = certificates.reduce(
-    (s, c) => s + ((c.retention_status || 'HELD_DEFECTS_PERIOD') === 'HELD_DEFECTS_PERIOD' ? (c.retention_held_zar || 0) : 0),
+  const actionQueue = workOrders.filter((w) =>
+    ['FLAGGED_FRAUD', 'PENDING_VERIFICATION', 'PMU_TECH_APPROVED', 'REPORTED'].includes(w.status)
+  );
+
+  const certifiedNetPayableZar = certificates.reduce(
+    (s, c) => s + (c.net_payable_zar || c.verified_amount_zar || 0),
     0
   );
   const canDispatch = activeRole ? activeRole.canDispatch : true;
   const canApprovePayment = activeRole ? activeRole.canApprovePayment : true;
 
-  const showBanner = (type, text) => {
-    setActionBanner({ type, text });
-  };
-
-  const handleQuickDispatch = async (woId, crewId) => {
-    if (!crewId) return;
-    setQuickAssigningId(woId);
-    setActionBanner(null);
-    try {
-      await api.dispatchCrew(woId, crewId);
-      showBanner('success', `Contractor dispatched to ${woId} after CSD Tax Compliance verification.`);
-      await onRefresh();
-    } catch (err) {
-      showBanner('error', err.message);
-    } finally {
-      setQuickAssigningId(null);
-    }
-  };
+  const showBanner = (type, text) => setActionBanner({ type, text });
 
   const handleAutoDispatch = async (woId) => {
     setAutoDispatchingId(woId);
@@ -151,10 +125,7 @@ export default function ExecutiveDashboard({
     try {
       const res = await api.autoDispatchCrew(woId);
       const r = res.recommendation;
-      showBanner(
-        'success',
-        `Smart Geo-Router dispatched ${r?.crew?.name || 'optimal crew'} to ${woId} (${r?.distance_km ?? '?'}km away • ${r?.dept_match ? 'Exact Specialty Match' : 'Multi-Disciplinary'} • Trust ${r?.crew?.trust_score ?? 90}/100).`
-      );
+      showBanner('success', `Assigned ${r?.crew?.name || 'nearest compliant crew'} (${r?.distance_km ?? '?'} km away) to ${woId}.`);
       await onRefresh();
     } catch (err) {
       showBanner('error', err.message);
@@ -171,14 +142,14 @@ export default function ExecutiveDashboard({
         action,
         notes:
           action === 'RELEASE'
-            ? 'Defects liability inspection passed with zero unresolved resident disputes. 10% retention authorised for EFT release.'
-            : 'Contractor failed to remediate defect within notice period. 10% retention forfeited to Municipality.',
+            ? 'Defects period passed with zero disputes — 10% hold released.'
+            : 'Repair defect unresolved — 10% hold forfeited.',
       });
       showBanner(
         action === 'RELEASE' ? 'success' : 'error',
         action === 'RELEASE'
-          ? `10% Defects Retention RELEASED for final EFT on ${certNumber}.`
-          : `10% Defects Retention FORFEITED due to defect on ${certNumber} (contractor trust score penalized).`
+          ? `10% hold released for final payment on ${certNumber}.`
+          : `10% hold forfeited due to defect on ${certNumber}.`
       );
       await onRefresh();
     } catch (err) {
@@ -195,16 +166,11 @@ export default function ExecutiveDashboard({
     try {
       await api.updateCrewStatus(crew.id, {
         status: nextStatus,
-        reason:
-          nextStatus === 'SUSPENDED'
-            ? 'Suspended by CFO / PMU Gatekeeper pending SIU irregular expenditure review.'
-            : 'Reinstated to active municipal panel after CSD & technical compliance clearance.',
+        reason: nextStatus === 'SUSPENDED' ? 'Suspended pending compliance audit.' : 'Reinstated to active panel.',
       });
       showBanner(
         nextStatus === 'SUSPENDED' ? 'error' : 'success',
-        nextStatus === 'SUSPENDED'
-          ? `${crew.name} suspended from municipal dispatch panel.`
-          : `${crew.name} reinstated to active contractor dispatch panel.`
+        nextStatus === 'SUSPENDED' ? `${crew.name} has been suspended.` : `${crew.name} is active again.`
       );
       await onRefresh();
     } catch (err) {
@@ -226,26 +192,8 @@ export default function ExecutiveDashboard({
     }
   };
 
-  const handleEscalateSla = async () => {
-    setEscalatingSla(true);
-    setActionBanner(null);
-    try {
-      const res = await api.escalateSlaBreaches();
-      showBanner(
-        res.newly_escalated > 0 ? 'error' : 'success',
-        res.newly_escalated > 0
-          ? `SLA Escalation Engine escalated ${res.newly_escalated} overdue job(s) to CRITICAL priority and logged AGSA audit records.`
-          : `Scanned ${res.scanned_overdue} overdue SLA job(s) — all are already escalated to CRITICAL priority.`
-      );
-      await onRefresh();
-    } catch (err) {
-      showBanner('error', err.message);
-    } finally {
-      setEscalatingSla(false);
-    }
-  };
-
   const applyPitchStep = (idx) => {
+    setToolsMenuOpen(false);
     setPitchStepIdx(idx);
     setVerifyModalOrderId(null);
     setDossierOrderId(null);
@@ -255,21 +203,24 @@ export default function ExecutiveDashboard({
     const step = PITCH_STEPS[idx];
     if (!step) return;
     if (step.id === 'VISUAL_FRAUD') {
-      setSubTab('COMMAND');
+      setSubTab('JOBS');
       setVerifyModalOrderId('WO-2026-1005');
     } else if (step.id === 'SIU_DOSSIER') {
-      setSubTab('COMMAND');
+      setSubTab('JOBS');
       setDossierOrderId('WO-2026-1005');
     } else if (step.id === 'CERT_VERIFIER') {
-      setSubTab('CERTIFICATES');
+      setSubTab('PAYMENTS');
       onOpenVerifier?.('CERT-MFMA-2026-0101');
     } else if (step.id === 'ERP_GATE') {
-      setSubTab('INTEGRATIONS');
+      setSubTab('ADMIN');
+      setAdminView('SECURITY_ERP');
     } else if (step.id === 'AGSA_CHAIN') {
-      setSubTab('AUDIT');
+      setSubTab('ADMIN');
+      setAdminView('AUDIT');
       handleVerifyAuditChain();
     } else if (step.id === 'NATIONAL_ROLLUP') {
-      setSubTab('NATIONAL');
+      setSubTab('ADMIN');
+      setAdminView('NATIONAL');
     }
   };
 
@@ -281,191 +232,147 @@ export default function ExecutiveDashboard({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Official gov.za Section Heading & Actions */}
-      <div className="border-b-2 border-[#003A70] pb-3.5 flex flex-col md:flex-row md:items-end justify-between gap-3">
+    <div className="space-y-6">
+      {/* Simple Page Header — Plain English + 2 Clean Buttons */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-gov-serif text-xl sm:text-2xl font-black text-[#003A70]">
-            Municipal &amp; SOE Contractor Proof-of-Work Register
+          <h1 className="font-gov-serif text-2xl font-black text-[#003A70]">
+            Municipal Repair &amp; Payment Control
           </h1>
-          <p className="text-xs text-[#444444] mt-1">
-            External Contractor Verification &amp; SLA Enforcement • Plugs alongside SAP / Sebata / mSCOA • 20m GPS Geofence &amp; 10% Retention Gate.
+          <p className="text-sm text-[#525866] mt-0.5">
+            Check contractor Before &amp; After photos before approving payment.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => applyPitchStep(0)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#0066B3] hover:bg-[#003A70] text-white text-xs font-bold transition cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5" />
-            Executive Pitch Tour
-          </button>
-          <button
-            type="button"
-            onClick={() => setMayCoBriefOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F5F7FA] hover:bg-[#EDF4FA] text-[#0F172A] border border-[#003A70] text-xs font-bold transition cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print MayCo Brief
-          </button>
-          <a
-            href="/api/certificates/export-batch"
-            download
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#F5F7FA] hover:bg-[#EDF4FA] text-[#003A70] border border-[#003A70] text-xs font-bold transition"
-          >
-            <Award className="w-3.5 h-3.5" />
-            mSCOA Payout CSV
-          </a>
-          <a
-            href="/api/reports/fraud-export"
-            download
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] text-xs font-bold transition"
-          >
-            <FileWarning className="w-3.5 h-3.5" />
-            SIU Fraud CSV
-          </a>
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Clean Tools Dropdown (keeps all advanced tools tidy & out of the way) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setToolsMenuOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#EDF4FA] text-[#003A70] border border-[#CBD5E1] text-xs font-bold rounded-[3px] cursor-pointer"
+            >
+              More Tools
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {toolsMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-56 bg-white border border-[#DCE3EC] shadow-xl z-40 py-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => applyPitchStep(0)}
+                  className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-[#003A70] cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" /> Guided 60-Sec Tour
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    onOpenVerifier?.('');
+                  }}
+                  className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#0066B3]" /> Verify Certificate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    setMayCoBriefOpen(true);
+                  }}
+                  className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-slate-700 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print Executive Summary
+                </button>
+                <a
+                  href="/api/certificates/export-batch"
+                  download
+                  onClick={() => setToolsMenuOpen(false)}
+                  className="w-full px-3.5 py-2 text-left hover:bg-[#EDF4FA] flex items-center gap-2 font-semibold text-slate-700"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download Payout CSV
+                </a>
+                <a
+                  href="/api/reports/fraud-export"
+                  download
+                  onClick={() => setToolsMenuOpen(false)}
+                  className="w-full px-3.5 py-2 text-left hover:bg-[#FEF2F2] flex items-center gap-2 font-semibold text-[#991B1B]"
+                >
+                  <FileWarning className="w-3.5 h-3.5" /> Download Fraud Report CSV
+                </a>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             disabled={!canDispatch}
-            title={!canDispatch ? `Role "${activeRole?.title}" is segregated from dispatching (MFMA Sec. 65)` : 'Dispatch contractor'}
+            title={!canDispatch ? `Your current role (${activeRole?.title}) cannot assign new jobs` : 'Create and assign a repair job'}
             onClick={() => setDispatchModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-45 text-white text-xs font-bold transition cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-45 text-white text-xs font-bold rounded-[3px] cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
-            Dispatch Contractor
+            New Repair Job
           </button>
         </div>
       </div>
 
-      {/* Inline Action Feedback Banner (replaces browser alert dialogs) */}
+      {/* Inline Feedback Banner */}
       {actionBanner && (
         <div
-          className={`p-3 rounded-[2px] border text-xs font-semibold flex items-center justify-between gap-3 ${
+          className={`p-3 rounded-[3px] border text-xs font-semibold flex items-center justify-between gap-3 ${
             actionBanner.type === 'error'
-              ? 'bg-[#FEF2F2] border-[#FECACA] border-l-4 border-l-[#C81E1E] text-[#991B1B]'
-              : 'bg-[#EDF4FA] border-[#C8DDF0] border-l-4 border-l-[#0066B3] text-[#003A70]'
+              ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+              : 'bg-[#EDF4FA] border-[#C8DDF0] text-[#003A70]'
           }`}
         >
           <span>{actionBanner.text}</span>
-          <button
-            type="button"
-            onClick={() => setActionBanner(null)}
-            className="p-0.5 hover:opacity-75 cursor-pointer shrink-0"
-          >
+          <button type="button" onClick={() => setActionBanner(null)} className="cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Client Entity Scope Filter */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#DCE3EC] rounded-[3px] px-3 py-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#525866] mr-1">
-          Organ of State:
-        </span>
-        {['ALL', ...CLIENT_ENTITIES].map((ent) => (
-          <button
-            key={ent}
-            type="button"
-            onClick={() => setClientEntityFilter(ent)}
-            className={`px-2.5 py-1 rounded-[2px] text-xs font-bold transition cursor-pointer border ${
-              clientEntityFilter === ent
-                ? 'bg-[#003A70] text-white border-[#003A70]'
-                : 'bg-[#F5F7FA] text-[#374151] hover:bg-[#EDF4FA] border-[#DCE3EC]'
-            }`}
-          >
-            {ent === 'ALL' ? 'All District & SOE Works' : ent}
-          </button>
-        ))}
-      </div>
-
-      {/* 4 Animated SANRAL KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 gov-fade-in">
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#C81E1E] border border-[#DCE3EC] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#C81E1E]">
-              Ghost-Billing Blocked
-            </span>
-            <ShieldAlert className="w-4 h-4 text-[#C81E1E]" />
+      {/* 3 Simple, Calm Headline Numbers */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-[#DCE3EC] border-t-4 border-t-[#C81E1E] p-4 rounded-[3px]">
+          <div className="text-xs font-bold text-[#C81E1E] uppercase tracking-wide">Fake Claims Blocked</div>
+          <div className="font-mono text-2xl font-black text-[#0F172A] mt-1">
+            {formatZar(kpis.blocked_fraud_zar || 0)}
           </div>
-          <div className="mt-2 font-mono text-2xl font-extrabold text-[#0F172A]">
-            <AnimatedCounter value={kpis.blocked_fraud_zar || 0} prefix="R " />
+          <div className="text-xs text-[#64748B] mt-1">
+            {kpis.flagged_fraud_count || 0} suspicious claims stopped before payment
           </div>
-          <p className="text-xs text-[#525866] mt-1">
-            <b className="text-[#C81E1E]">{kpis.flagged_fraud_count || 0} irregular claims</b> blocked by 20m GPS, SHA-256 &amp; CSD Tax gate
-          </p>
         </div>
 
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#003A70] border border-[#DCE3EC] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#003A70]">
-              Certified Net Payable (90%)
-            </span>
-            <Award className="w-4 h-4 text-[#003A70]" />
+        <div className="bg-white border border-[#DCE3EC] border-t-4 border-t-[#003A70] p-4 rounded-[3px]">
+          <div className="text-xs font-bold text-[#003A70] uppercase tracking-wide">Approved to Pay</div>
+          <div className="font-mono text-2xl font-black text-[#0F172A] mt-1">
+            {formatZar(certifiedNetPayableZar)}
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-[#0F172A]">
-              <AnimatedCounter value={certifiedNetPayableZar} prefix="R " />
-            </span>
+          <div className="text-xs text-[#64748B] mt-1">
+            {certificates.length} repairs verified with live GPS &amp; photos
           </div>
-          <p className="text-xs text-[#525866] mt-1">
-            {kpis.certificates_issued_count || 0} certificates • <b className="font-mono">{formatZar(certifiedRetentionZar)}</b> held in 10% retention
-          </p>
         </div>
 
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#003A70] border border-[#DCE3EC] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#003A70]">
-              Invoices Held Pending Proof
-            </span>
-            <ClipboardCheck className="w-4 h-4 text-[#003A70]" />
+        <div className="bg-white border border-[#DCE3EC] border-t-4 border-t-[#0066B3] p-4 rounded-[3px]">
+          <div className="text-xs font-bold text-[#0066B3] uppercase tracking-wide">Waiting for Review</div>
+          <div className="font-mono text-2xl font-black text-[#0F172A] mt-1">
+            {actionQueue.length} Jobs
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-[#0F172A]">
-              <AnimatedCounter value={kpis.pending_verification_count || 0} suffix=" Jobs" />
-            </span>
-            <span className="text-xs font-mono font-bold text-[#003A70]">
-              ({formatZar(kpis.held_pending_zar)})
-            </span>
+          <div className="text-xs text-[#64748B] mt-1">
+            Payment locked until checked &amp; approved
           </div>
-          <p className="text-xs text-[#525866] mt-1">
-            Locked under MFMA Sec. 65 until technical &amp; resident QA passes
-          </p>
-        </div>
-
-        <div className="gov-3d-card bg-white border-t-4 border-t-[#0F172A] border border-[#DCE3EC] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#374151]">
-              Ward Councillor WhatsApp
-            </span>
-            <MessageCircle className="w-4 h-4 text-[#003A70]" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-[#0F172A]">
-              <AnimatedCounter value={kpis.whatsapp_cards_sent_count || 0} suffix=" Sent" />
-            </span>
-            <span className="text-xs font-bold text-[#003A70]">
-              <AnimatedCounter value={kpis.sla_compliance_pct ?? 100} suffix="% SLA" />
-            </span>
-          </div>
-          <p className="text-xs text-[#525866] mt-1">
-            Auto-sent verified Before &amp; After proof cards to Ward Councillors
-          </p>
         </div>
       </div>
 
-      {/* Sub-navigation Tabs (Formal gov.za flat tabs) */}
-      <div className="bg-white border border-[#DCE3EC] rounded-[3px] px-1 flex items-center justify-between gap-0.5 overflow-x-auto">
+      {/* ONLY 4 Simple Tabs */}
+      <div className="bg-white border border-[#DCE3EC] rounded-[3px] px-2 flex items-center gap-1 overflow-x-auto">
         {[
-          { id: 'COMMAND', label: 'Live Map & Orders', icon: MapPin },
-          { id: 'CERTIFICATES', label: `Certificates (${certificates.length})`, icon: Award },
-          { id: 'WHATSAPP', label: `WhatsApp (${whatsappNotifications.length})`, icon: MessageCircle },
-          { id: 'WARDS', label: 'Ward SLA', icon: BarChart3 },
-          { id: 'FLEET', label: 'CSD & Tax', icon: Users },
-          { id: 'AUDIT', label: 'AGSA Audit', icon: FileText },
-          { id: 'INTEGRATIONS', label: 'ERP & Cloud', icon: Cloud },
-          { id: 'NATIONAL', label: 'National Roll-Up', icon: Globe2 },
+          { id: 'JOBS', label: 'Jobs & Map', icon: MapPin },
+          { id: 'PAYMENTS', label: `Payments (${certificates.length})`, icon: Award },
+          { id: 'CONTRACTORS', label: `Contractors (${crews.length})`, icon: Users },
+          { id: 'ADMIN', label: 'Admin & Security', icon: Settings },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -474,54 +381,26 @@ export default function ExecutiveDashboard({
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-1 px-2 py-2.5 text-[11px] font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
                 active
                   ? 'border-[#003A70] text-[#003A70] bg-[#EDF4FA]/60'
                   : 'border-transparent text-[#525866] hover:text-[#0F172A] hover:bg-[#F5F7FA]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <Icon className="w-4 h-4 shrink-0" />
               {tab.label}
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: COMMAND MAP & WORK ORDERS */}
-      {subTab === 'COMMAND' && (
-        <div className="space-y-5">
-          {(kpis.sla_breached_count || 0) > 0 && (
-            <div className="bg-[#FEF2F2] border border-[#FECACA] border-l-4 border-l-[#C81E1E] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-[#991B1B] font-semibold">
-                <Clock className="w-4 h-4 text-[#C81E1E] shrink-0" />
-                <span>
-                  <b>SLA Breach Monitor:</b> {kpis.sla_breached_count} active work order(s) have exceeded their contracted municipal SLA turnaround window.
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('SLA_BREACHED')}
-                  className="px-2.5 py-1 bg-white hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] font-bold text-[11px] rounded-[2px] cursor-pointer"
-                >
-                  Filter Overdue ({kpis.sla_breached_count})
-                </button>
-                <button
-                  type="button"
-                  disabled={escalatingSla}
-                  onClick={handleEscalateSla}
-                  className="px-3 py-1 bg-[#C81E1E] hover:bg-[#991B1B] disabled:opacity-50 text-white font-bold text-[11px] rounded-[2px] cursor-pointer"
-                >
-                  {escalatingSla ? 'Escalating…' : 'Escalate Overdue SLAs to CRITICAL'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      {/* TAB 1: JOBS & MAP */}
+      {subTab === 'JOBS' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             <div className="xl:col-span-8">
               <MunicipalMap
-                workOrders={entityScopedOrders}
+                workOrders={workOrders}
                 crews={crews}
                 selectedOrder={selectedOrder}
                 onSelectOrder={(wo) => setSelectedOrder(wo)}
@@ -529,127 +408,77 @@ export default function ExecutiveDashboard({
               />
             </div>
 
-            <div className="xl:col-span-4 bg-white rounded-xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <AlertOctagon className="w-4 h-4 text-red-600" />
-                  Verification & Fraud Queue
-                </h2>
-                <span className="text-[11px] font-mono font-bold text-slate-500">
-                  {entityScopedOrders.filter((w) => ['FLAGGED_FRAUD', 'PENDING_VERIFICATION', 'REPORTED'].includes(w.status)).length} items
-                </span>
+            {/* Clean "Needs Your Attention" Sidebar */}
+            <div className="xl:col-span-4 bg-white border border-[#DCE3EC] rounded-[3px] flex flex-col overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#DCE3EC] bg-[#F8FAFC] flex items-center justify-between">
+                <h2 className="text-sm font-bold text-[#003A70]">Needs Your Attention</h2>
+                <span className="text-xs font-mono font-bold text-[#64748B]">{actionQueue.length}</span>
               </div>
 
               <div className="divide-y divide-slate-100 overflow-y-auto max-h-[430px] flex-1">
-                {entityScopedOrders
-                  .filter((w) => ['FLAGGED_FRAUD', 'PENDING_VERIFICATION', 'REPORTED'].includes(w.status))
-                  .map((wo) => {
+                {actionQueue.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">All jobs are up to date!</div>
+                ) : (
+                  actionQueue.map((wo) => {
+                    const st = SIMPLE_STATUS[wo.status] || { label: wo.status, cls: 'bg-slate-100 text-slate-700' };
                     const isFraud = wo.status === 'FLAGGED_FRAUD';
-                    const isPending = wo.status === 'PENDING_VERIFICATION';
                     return (
                       <div
                         key={wo.id}
                         onClick={() => setSelectedOrder(wo)}
-                        className={`p-3.5 transition cursor-pointer hover:bg-slate-50 ${
-                          selectedOrder?.id === wo.id ? 'bg-emerald-50/60 ring-1 ring-inset ring-emerald-300' : ''
+                        className={`p-4 cursor-pointer hover:bg-[#F8FAFC] transition ${
+                          selectedOrder?.id === wo.id ? 'bg-[#EDF4FA]/60' : ''
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="font-mono text-[11px] font-bold text-slate-600">{wo.id}</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full border ${STATUS_META[wo.status]?.badgeClass}`}>
-                            {STATUS_META[wo.status]?.label}
+                          <span className={`text-[11px] px-2 py-0.5 border rounded-[2px] ${st.cls}`}>
+                            {st.label}
                           </span>
-                        </div>
-                        <div className="text-[10px] font-bold text-emerald-800">{wo.client_entity}</div>
-                        <p className="text-xs font-bold text-slate-900 leading-snug">{wo.title}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Ward {wo.ward_number} • {wo.crew_name || 'Unassigned'}
-                        </p>
-
-                        {isFraud && wo.fraud_flags[0] && (
-                          <div className="mt-2 px-2.5 py-1.5 rounded-md bg-red-50 border border-red-200 text-[11px] text-red-800 font-medium">
-                            {wo.fraud_flags[0].title}
-                          </div>
-                        )}
-
-                        <div className="mt-2.5 flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold text-slate-800">
+                          <span className="font-mono text-xs font-bold text-[#0F172A]">
                             {formatZar(wo.claimed_cost_zar || wo.estimated_cost_zar)}
                           </span>
+                        </div>
+                        <div className="text-sm font-bold text-[#0F172A] leading-snug">{wo.title}</div>
+                        <div className="text-xs text-[#64748B] mt-0.5">
+                          Ward {wo.ward_number} • {wo.street_address}
+                        </div>
 
+                        <div className="mt-3 flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                           {wo.status === 'REPORTED' ? (
-                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                disabled={!canDispatch || autoDispatchingId === wo.id}
-                                title={!canDispatch ? 'Switch to PMU Engineer or Dispatch Officer to dispatch' : 'Smart Geo-Routing: auto-assign nearest compliant specialist'}
-                                onClick={() => handleAutoDispatch(wo.id)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
-                              >
-                                <Zap className="w-3 h-3" />
-                                {autoDispatchingId === wo.id ? 'Routing…' : 'Smart Auto'}
-                              </button>
-                              <select
-                                disabled={!canDispatch || quickAssigningId === wo.id}
-                                defaultValue=""
-                                onChange={(e) => handleQuickDispatch(wo.id, e.target.value)}
-                                className="text-[11px] font-semibold bg-[#003A70] disabled:opacity-40 text-white rounded-[2px] px-1.5 py-1 cursor-pointer"
-                              >
-                                <option value="" disabled>Manual…</option>
-                                {crews.filter((c) => c.status !== 'SUSPENDED' && c.csd_tax_status !== 'NON_COMPLIANT').map((c) => (
-                                  <option key={c.id} value={c.id}>{c.name}</option>
-                                ))}
-                              </select>
-                            </div>
+                            <button
+                              type="button"
+                              disabled={!canDispatch || autoDispatchingId === wo.id}
+                              onClick={() => handleAutoDispatch(wo.id)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-40 text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                            >
+                              <Zap className="w-3.5 h-3.5" />
+                              {autoDispatchingId === wo.id ? 'Assigning…' : 'Auto-Assign Crew'}
+                            </button>
                           ) : (
-                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                              {isFraud && (
-                                <button
-                                  type="button"
-                                  onClick={() => setDossierOrderId(wo.id)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#7F1D1D] hover:bg-[#991B1B] text-white text-[10px] font-bold cursor-pointer"
-                                  title="Open printable SIU / AGSA Section 32 Forensic Dossier"
-                                >
-                                  <FileWarning className="w-3 h-3" />
-                                  SIU Dossier
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setVerifyModalOrderId(wo.id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-[11px] font-bold cursor-pointer ${
-                                  isFraud
-                                    ? 'bg-[#C81E1E] hover:bg-[#991B1B] text-white'
-                                    : isPending
-                                    ? 'bg-[#003A70] hover:bg-[#0066B3] text-white'
-                                    : 'bg-slate-800 text-white'
-                                }`}
-                              >
-                                <Eye className="w-3 h-3" />
-                                {isFraud ? 'Inspect Claim' : 'Issue Certificate'}
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setVerifyModalOrderId(wo.id)}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-white text-xs font-bold rounded-[2px] cursor-pointer ${
+                                isFraud ? 'bg-[#C81E1E] hover:bg-[#991B1B]' : 'bg-[#003A70] hover:bg-[#0066B3]'
+                              }`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              {isFraud ? 'See Why Blocked' : 'Review Proof'}
+                            </button>
                           )}
                         </div>
                       </div>
                     );
-                  })}
+                  })
+                )}
               </div>
             </div>
           </div>
 
-          {/* Full Work Orders Table */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Subcontractor Work Orders & Proof-of-Work Register ({filteredOrders.length})
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Every repair requires ≤20m GPS lock, live in-app camera photos, and minimum repair time before Finance can release payment.
-                </p>
-              </div>
-
+          {/* Simple 5-Column All Jobs Table */}
+          <div className="bg-white border border-[#DCE3EC] rounded-[3px] overflow-hidden">
+            <div className="p-4 border-b border-[#DCE3EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-sm font-bold text-[#003A70]">All Repair Jobs ({filteredOrders.length})</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -657,213 +486,84 @@ export default function ExecutiveDashboard({
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search ID, CSD, street, SOE..."
-                    className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    placeholder="Filter by street, job #..."
+                    className="pl-8 pr-3 py-1.5 border border-[#CBD5E1] text-xs w-48 focus:outline-none focus:border-[#0066B3]"
                   />
                 </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white"
+                  className="border border-[#CBD5E1] px-2.5 py-1.5 text-xs bg-white"
                 >
                   <option value="ALL">All Statuses</option>
-                  <option value="FLAGGED_FRAUD">Ghost-Billing Blocked</option>
-                  <option value="SLA_BREACHED">SLA Overdue / Breached ({kpis.sla_breached_count || 0})</option>
-                  <option value="PENDING_VERIFICATION">Awaiting Certificate</option>
+                  <option value="FLAGGED_FRAUD">Blocked (Fake Claim)</option>
+                  <option value="PENDING_VERIFICATION">Needs Check</option>
+                  <option value="PMU_TECH_APPROVED">Ready for CFO Pay</option>
                   <option value="REPORTED">Unassigned</option>
-                  <option value="DISPATCHED">Dispatched</option>
-                  <option value="IN_PROGRESS">On-Site</option>
-                  <option value="VERIFIED">Certified & Verified</option>
-                </select>
-                <select
-                  value={wardFilter}
-                  onChange={(e) => setWardFilter(e.target.value)}
-                  className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white"
-                >
-                  <option value="ALL">All Wards</option>
-                  {wards.map((w) => (
-                    <option key={w.ward_number} value={w.ward_number}>
-                      Ward {w.ward_number} — {w.name}
-                    </option>
-                  ))}
+                  <option value="DISPATCHED">Assigned</option>
+                  <option value="IN_PROGRESS">Crew On-Site</option>
+                  <option value="VERIFIED">Approved &amp; Paid</option>
                 </select>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse border border-[#DCE3EC]">
+              <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#0F172A] text-white border-b-2 border-[#003A70] text-[11px] font-bold uppercase tracking-wider">
-                    <th className="py-2.5 px-4">Job Card &amp; Case #</th>
-                    <th className="py-2.5 px-3">Ward &amp; Corridor</th>
-                    <th className="py-2.5 px-3">Subcontractor / CSD</th>
-                    <th className="py-2.5 px-3">20m GPS &amp; Time</th>
-                    <th className="py-2.5 px-3">Status &amp; Certificate</th>
-                    <th className="py-2.5 px-3 text-right">Claim / Est.</th>
-                    <th className="py-2.5 px-4 text-right">Action</th>
+                  <tr className="bg-[#F8FAFC] text-[#475569] border-b border-[#DCE3EC] text-[11px] font-bold uppercase">
+                    <th className="py-3 px-4">Job &amp; Location</th>
+                    <th className="py-3 px-3">Contractor</th>
+                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-3 text-right">Amount</th>
+                    <th className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E6EC] text-xs">
+                <tbody className="divide-y divide-[#E2E8F0]">
                   {filteredOrders.map((wo) => {
-                    const cat = CATEGORY_META[wo.category] || {};
-                    const st = STATUS_META[wo.status] || {};
-                    const inv = INVOICE_META[wo.invoice_status] || {};
-                    const isSelected = selectedOrder?.id === wo.id;
-
+                    const st = SIMPLE_STATUS[wo.status] || { label: wo.status, cls: 'bg-slate-100 text-slate-700' };
                     return (
                       <tr
                         key={wo.id}
                         onClick={() => setSelectedOrder(wo)}
-                        className={`hover:bg-slate-50/90 transition cursor-pointer ${
-                          wo.status === 'FLAGGED_FRAUD' ? 'bg-red-50/30' : isSelected ? 'bg-emerald-50/40' : ''
-                        }`}
+                        className="hover:bg-[#F8FAFC] cursor-pointer transition"
                       >
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className="font-mono font-bold text-slate-800">{wo.id}</span>
-                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${cat.bgClass}`}>
-                              {cat.short}
-                            </span>
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
-                              👥 {wo.resident_reports_count || 1}
-                            </span>
-                            {wo.resident_disputes > 0 && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
-                                👎 {wo.resident_disputes} Disputed
-                              </span>
-                            )}
-                            {wo.resident_disputes === 0 && wo.resident_confirmations > 0 && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                                👍 {wo.resident_confirmations} QA
-                              </span>
-                            )}
-                          </div>
-                          <div className="font-semibold text-slate-900 line-clamp-1">{wo.title}</div>
-                          <div className="text-[10px] font-bold text-[#003A70]">
-                            {wo.client_entity} {wo.case_number ? `• Case: ${wo.case_number}` : ''}
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-[#0F172A]">{wo.title}</div>
+                          <div className="text-[11px] text-[#64748B] mt-0.5">
+                            <span className="font-mono">{wo.id}</span> • Ward {wo.ward_number}, {wo.street_address}
                           </div>
                         </td>
-
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-800">Ward {wo.ward_number} • {wo.suburb}</div>
-                          <div className="text-[11px] text-slate-500">{wo.street_address}</div>
+                        <td className="py-3.5 px-3 text-[#334155]">
+                          {wo.crew_name || <span className="text-slate-400 italic">Not assigned yet</span>}
                         </td>
-
-                        <td className="py-3 px-3">
-                          {wo.crew_name ? (
-                            <>
-                              <div className="font-semibold text-slate-800">{wo.crew_name}</div>
-                              <div className="text-[11px] font-mono text-slate-500">
-                                {wo.crew_csd_number} • {wo.crew_cidb_grade}
-                              </div>
-                            </>
-                          ) : (
-                            <span className="text-slate-400 italic">Awaiting dispatch</span>
-                          )}
-                        </td>
-
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-1 font-mono text-[11px]">
-                            <span
-                              className={`px-1.5 py-0.5 rounded ${
-                                wo.before_photo_url
-                                  ? wo.before_distance_m > 20
-                                    ? 'bg-red-100 text-red-700 font-bold'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-slate-100 text-slate-400'
-                              }`}
-                            >
-                              B:{wo.before_photo_url ? `${wo.before_distance_m}m` : '—'}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded ${
-                                wo.after_photo_url
-                                  ? wo.after_distance_m > 20 || wo.fraud_flags.some((f) => f.code === 'DUPLICATE_PHOTO_HASH')
-                                    ? 'bg-red-100 text-red-700 font-bold'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-slate-100 text-slate-400'
-                              }`}
-                            >
-                              A:{wo.after_photo_url ? `${wo.after_distance_m}m` : '—'}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-slate-500 mt-1 flex items-center gap-1 font-mono">
-                            <Clock className="w-3 h-3" />
-                            {wo.repair_duration_min !== null ? `${wo.repair_duration_min}m on-site` : `Min ${wo.min_repair_minutes}m`}
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3">
-                          <span className={`inline-block text-[11px] px-2 py-0.5 rounded-full border ${st.badgeClass}`}>
+                        <td className="py-3.5 px-3">
+                          <span className={`inline-block text-[11px] px-2.5 py-0.5 border rounded-[2px] ${st.cls}`}>
                             {st.label}
                           </span>
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {wo.certificate_number ? (
-                              <span className="font-mono text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                {wo.certificate_number}
-                              </span>
-                            ) : (
-                              <span className={`inline-block text-[10px] px-1.5 py-0.5 rounded ${inv.className}`}>
-                                {inv.label}
-                              </span>
-                            )}
-                            {wo.status !== 'VERIFIED' && (
-                              <span
-                                className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] border ${
-                                  wo.sla_breached
-                                    ? 'bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]'
-                                    : 'bg-[#EDF4FA] text-[#003A70] border-[#C8DDF0]'
-                                }`}
-                              >
-                                {wo.sla_breached ? 'SLA OVERDUE' : `SLA ${wo.sla_remaining_hours ?? wo.sla_hours}h`}
-                              </span>
-                            )}
-                          </div>
                         </td>
-
-                        <td className="py-3 px-3 text-right font-mono">
-                          <div className="font-bold text-slate-900">
-                            {formatZar(wo.claimed_cost_zar || wo.estimated_cost_zar)}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {wo.claimed_cost_zar ? 'Invoiced' : 'Est.'}
-                          </div>
+                        <td className="py-3.5 px-3 text-right font-mono font-bold text-[#0F172A]">
+                          {formatZar(wo.claimed_cost_zar || wo.estimated_cost_zar)}
                         </td>
-
-                        <td className="py-3 px-4 text-right">
-                          <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                            {wo.status === 'REPORTED' && (
-                              <button
-                                type="button"
-                                disabled={!canDispatch || autoDispatchingId === wo.id}
-                                title={!canDispatch ? 'Switch to PMU Engineer or Dispatch Officer' : 'Smart Geo-Routing Auto-Dispatch'}
-                                onClick={() => handleAutoDispatch(wo.id)}
-                                className="inline-flex items-center gap-1 px-2 py-1.5 bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
-                              >
-                                <Zap className="w-3 h-3" />
-                                {autoDispatchingId === wo.id ? '…' : 'Auto'}
-                              </button>
-                            )}
-                            {wo.status === 'FLAGGED_FRAUD' && (
-                              <button
-                                type="button"
-                                onClick={() => setDossierOrderId(wo.id)}
-                                className="inline-flex items-center gap-1 px-2 py-1.5 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-[10px] font-bold cursor-pointer"
-                                title="Generate SIU / AGSA Forensic Dossier"
-                              >
-                                <FileWarning className="w-3 h-3" />
-                                SIU
-                              </button>
-                            )}
+                        <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                          {wo.status === 'REPORTED' ? (
+                            <button
+                              type="button"
+                              disabled={!canDispatch || autoDispatchingId === wo.id}
+                              onClick={() => handleAutoDispatch(wo.id)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-40 text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                            >
+                              Auto-Assign
+                            </button>
+                          ) : (
                             <button
                               type="button"
                               onClick={() => setVerifyModalOrderId(wo.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#003A70] hover:bg-[#0F172A] text-white text-[11px] font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold rounded-[2px] cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              Inspect
+                              Review
                             </button>
-                          </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -875,163 +575,78 @@ export default function ExecutiveDashboard({
         </div>
       )}
 
-      {/* TAB 2: AUTOMATED INVOICE GATEKEEPING & COMPLETION CERTIFICATES */}
-      {subTab === 'CERTIFICATES' && (
-        <div className="space-y-4">
-          <div className="bg-white border-l-4 border-l-[#003A70] border border-[#DCE3EC] rounded-[3px] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* TAB 2: PAYMENTS & APPROVED CERTIFICATES */}
+      {subTab === 'PAYMENTS' && (
+        <div className="space-y-5">
+          <div className="bg-white border border-[#DCE3EC] p-4 rounded-[3px] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-[#003A70] text-xs font-extrabold uppercase tracking-wider">
-                <Lock className="w-4 h-4" />
-                <span>MFMA Section 65 • Automated Finance & mSCOA Payout Gate</span>
-              </div>
-              <h2 className="font-gov-serif text-lg font-black text-[#0F172A] mt-1">
-                Verified Completion Certificates & 10% Defects Retention Batch
-              </h2>
-              <p className="text-xs text-[#525866] mt-1 max-w-2xl">
-                Every certificate is mapped to its mSCOA Vote Code, verified against National Treasury CSD Tax Compliance, and automatically retains 10% for defects liability. Blocked ghost-contractor claims ({formatZar(kpis.blocked_fraud_zar)}) are excluded from the EFT batch.
+              <h2 className="text-base font-bold text-[#003A70]">Approved Payments &amp; 10% Warranty Hold</h2>
+              <p className="text-xs text-[#64748B]">
+                Each approved job pays 90% now and holds 10% until we are sure the repair lasts.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="bg-[#F5F7FA] border border-[#DCE3EC] rounded-[3px] px-4 py-2 text-right">
-                <div className="text-[10px] uppercase text-[#525866] font-bold">Net EFT Payable (90%)</div>
-                <div className="font-mono text-lg font-black text-[#003A70]">{formatZar(certifiedNetPayableZar)}</div>
-                <div className="text-[10px] font-mono text-[#003A70]">Retention Held: {formatZar(certifiedRetentionZar)}</div>
-              </div>
-              <a
-                href="/api/certificates/export-batch"
-                download
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-extrabold"
-              >
-                <Download className="w-4 h-4" />
-                Export mSCOA Payout CSV
-              </a>
-            </div>
+            <a
+              href="/api/certificates/export-batch"
+              download
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold rounded-[3px]"
+            >
+              <Download className="w-4 h-4" />
+              Download Bank Payout CSV
+            </a>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {certificates.map((cert) => {
               const retStatus = cert.retention_status || 'HELD_DEFECTS_PERIOD';
               const isHeld = retStatus === 'HELD_DEFECTS_PERIOD';
               const isReleased = retStatus === 'RELEASED_PAID';
-              const isForfeited = retStatus === 'FORFEITED_DEFECT';
               const retBusy = retentionBusyCert === cert.cert_number;
-
               return (
-                <div
-                  key={cert.cert_number}
-                  className="bg-white rounded-[3px] border border-[#C8DDF0] shadow-xs overflow-hidden flex flex-col justify-between"
-                >
+                <div key={cert.cert_number} className="bg-white border border-[#DCE3EC] rounded-[3px] overflow-hidden flex flex-col justify-between">
                   <div>
-                    <div className="px-4 py-3 bg-[#EDF4FA] border-b border-[#C8DDF0] flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-black text-[#003A70]">{cert.cert_number}</span>
-                      <span
-                        className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-[2px] border ${
-                          isReleased
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                            : isForfeited
-                            ? 'bg-red-50 text-red-800 border-red-300'
-                            : 'bg-white text-[#003A70] border-[#C8DDF0]'
-                        }`}
-                      >
-                        {isReleased ? '10% RELEASED ✓' : isForfeited ? '10% FORFEITED' : '10% RETENTION HELD'}
+                    <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#DCE3EC] flex items-center justify-between">
+                      <span className="font-mono text-xs font-bold text-[#003A70]">{cert.cert_number}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-[2px] ${isReleased ? 'bg-emerald-100 text-emerald-800' : 'bg-[#EDF4FA] text-[#003A70]'}`}>
+                        {isReleased ? '10% Paid ✓' : '10% Held'}
                       </span>
                     </div>
-
                     <div className="grid grid-cols-2 gap-1 p-2 bg-slate-100">
-                      <img src={cert.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover rounded-[2px]" />
-                      <img src={cert.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded-[2px]" />
+                      <img src={cert.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover" />
+                      <img src={cert.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover" />
                     </div>
-
-                    <div className="p-4 space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase text-[#0066B3]">{cert.client_entity}</span>
-                        <span className="font-mono text-xs font-extrabold text-[#0F172A]">
-                          {formatZar(cert.verified_amount_zar)}
-                        </span>
+                    <div className="p-4 space-y-1.5 text-xs">
+                      <h3 className="font-bold text-[#0F172A]">{cert.title}</h3>
+                      <div className="text-[#64748B]">{cert.contractor_name} • Ward {cert.ward_number}</div>
+                      <div className="pt-2 border-t border-slate-100 flex justify-between font-mono font-bold text-[#003A70]">
+                        <span>Pay Now (90%):</span>
+                        <span>{formatZar(cert.net_payable_zar || cert.verified_amount_zar)}</span>
                       </div>
-                      <h3 className="font-bold text-slate-900 leading-snug">{cert.title}</h3>
-                      <div className="text-[11px] text-slate-500">
-                        Ward {cert.ward_number} • {cert.street_address}
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Contractor</span>
-                          <span className="font-semibold text-slate-800">{cert.contractor_name}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">mSCOA Vote / CSD</span>
-                          <span className="font-mono text-slate-800">{cert.mscoa_vote_code || '0140-2210-RDS'} • {cert.csd_number}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">10% Retention / Net EFT</span>
-                          <span className="font-mono font-bold text-[#003A70]">
-                            -{formatZar(cert.retention_held_zar)} → {formatZar(cert.net_payable_zar || cert.verified_amount_zar)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">GPS &amp; Duration</span>
-                          <span className="font-mono font-bold text-emerald-700">
-                            {cert.before_distance_m}m / {cert.after_distance_m}m • {cert.repair_duration_min}m ✓
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* 10% Defects Retention Lifecycle Controls */}
                       {isHeld && (
-                        <div className="pt-2.5 border-t border-slate-100 flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={!canApprovePayment || retBusy}
-                            title={!canApprovePayment ? 'MFMA Sec. 65: Requires CFO or PMU Engineer role' : 'Release 10% defects retention after liability check'}
-                            onClick={() => handleRetentionAction(cert.cert_number, 'RELEASE')}
-                            className="flex-1 py-1.5 px-2 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            {retBusy ? 'Processing…' : 'Release 10% Retention'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!canApprovePayment || retBusy}
-                            title={!canApprovePayment ? 'MFMA Sec. 65: Requires CFO or PMU Engineer role' : 'Forfeit 10% retention due to unresolved workmanship defect'}
-                            onClick={() => handleRetentionAction(cert.cert_number, 'FORFEIT')}
-                            className="py-1.5 px-2.5 rounded-[2px] bg-[#FEF2F2] hover:bg-[#FEE2E2] disabled:opacity-40 text-[#991B1B] border border-[#FECACA] text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            Forfeit
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="px-4 py-3 bg-[#F8FAFC] border-t border-slate-200 flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setActiveCertificate(cert)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        PDF
-                      </button>
-                      {onOpenVerifier && (
                         <button
                           type="button"
-                          onClick={() => onOpenVerifier(cert.cert_number)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-white hover:bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0] text-[11px] font-bold cursor-pointer"
-                          title="Independently verify SHA-256 cryptographic seal"
+                          disabled={!canApprovePayment || retBusy}
+                          onClick={() => handleRetentionAction(cert.cert_number, 'RELEASE')}
+                          className="mt-2 w-full py-1.5 bg-[#EDF4FA] hover:bg-[#DCEBFA] disabled:opacity-40 text-[#003A70] border border-[#C8DDF0] text-xs font-bold rounded-[2px] cursor-pointer"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          Verify Seal
+                          {retBusy ? 'Releasing…' : `Release Final 10% (${formatZar(cert.retention_held_zar)})`}
                         </button>
                       )}
                     </div>
+                  </div>
+                  <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#DCE3EC] flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveCertificate(cert)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" /> Certificate
+                    </button>
                     <button
                       type="button"
                       onClick={() => setActiveWhatsAppItem(cert)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 text-[11px] font-extrabold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 text-xs font-bold rounded-[2px] cursor-pointer"
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      WhatsApp
+                      <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Proof
                     </button>
                   </div>
                 </div>
@@ -1041,386 +656,71 @@ export default function ExecutiveDashboard({
         </div>
       )}
 
-      {/* TAB 3: WARD COUNCILLOR WHATSAPP PROOF FEED */}
-      {subTab === 'WHATSAPP' && (
-        <div className="space-y-4">
-          <div className="bg-[#0F172A] text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 text-[#25D366] text-xs font-extrabold uppercase tracking-wider">
-                <MessageCircle className="w-4 h-4" />
-                <span>Automated Ward Councillor & Foreman WhatsApp Proof Bridge</span>
-              </div>
-              <h2 className="text-lg font-extrabold mt-1">
-                Verified Before & After Proof Cards Ready for Community WhatsApp Groups
-              </h2>
-              <p className="text-xs text-emerald-100 mt-1 max-w-2xl">
-                Every time a repair passes the 20m GPS lock and receives its Completion Certificate, Batho Pele InfraTrack automatically sends a shareable proof card to the Ward Councillor — turning councillors into champions of verified service delivery.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {whatsappNotifications.map((notif) => (
-              <div key={notif.id} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
-                <div>
-                  <div className="px-4 py-2.5 bg-[#ECE5DD] border-b border-slate-200 flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-extrabold text-slate-900">{notif.recipient_name}</div>
-                      <div className="text-[10px] font-mono text-slate-600">
-                        Ward {notif.ward_number} • {notif.recipient_phone}
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      Delivered ✓✓
-                    </span>
-                  </div>
-
-                  <div className="p-3 bg-[#f7f4ef] space-y-2.5">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <img src={notif.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover rounded border border-slate-300" />
-                      <img src={notif.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded border border-emerald-400" />
-                    </div>
-                    <div className="bg-[#DCF8C6] rounded-xl p-2.5 text-[11px] text-slate-800 border border-emerald-200">
-                      <div className="font-bold text-emerald-950">{notif.title}</div>
-                      <div className="text-[10px] text-slate-600 mt-0.5">
-                        {notif.street_address} • {notif.certificate_number}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-4 py-3 bg-white border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-slate-400">{formatDateTime(notif.sent_at)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveWhatsAppItem(notif)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 text-xs font-extrabold cursor-pointer"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    Preview / Share Card
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: WARD SLA & BUDGET */}
-      {subTab === 'WARDS' && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {byCategory.map((item) => {
-              const meta = CATEGORY_META[item.category];
-              const pct = item.total ? Math.round((item.verified / item.total) * 100) : 0;
-              return (
-                <div key={item.category} className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded border ${meta.bgClass}`}>{meta.label}</span>
-                    <span className="font-mono text-xs font-bold text-slate-700">{item.total} Total</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-center my-3">
-                    <div className="bg-emerald-50 rounded-lg p-2">
-                      <div className="text-lg font-extrabold text-emerald-800 font-mono">{item.verified}</div>
-                      <div className="text-[10px] font-semibold text-emerald-700">Certified</div>
-                    </div>
-                    <div className="bg-blue-50 rounded-lg p-2">
-                      <div className="text-lg font-extrabold text-blue-800 font-mono">{item.active}</div>
-                      <div className="text-[10px] font-semibold text-blue-700">Active</div>
-                    </div>
-                    <div className="bg-red-50 rounded-lg p-2">
-                      <div className="text-lg font-extrabold text-red-700 font-mono">{item.flagged}</div>
-                      <div className="text-[10px] font-semibold text-red-600">Blocked</div>
-                    </div>
-                  </div>
-                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Visual Ward Spend vs Blocked Ghost-Billing Analytics & Contractor Leaderboard */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 bg-white rounded-[3px] border border-[#DCE3EC] p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
-                <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#003A70]">
-                    Ward Certified Payouts vs. Blocked Ghost-Billing
-                  </h3>
-                  <p className="text-[11px] text-[#525866]">
-                    Live MFMA capital expenditure protected across Emfuleni &amp; SANRAL corridors
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 text-[10px] font-bold">
-                  <span className="inline-flex items-center gap-1 text-[#003A70]">
-                    <span className="w-2.5 h-2.5 bg-[#0066B3] inline-block" /> Certified
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[#C81E1E]">
-                    <span className="w-2.5 h-2.5 bg-[#C81E1E] inline-block" /> Blocked Fraud
-                  </span>
-                </div>
-              </div>
-              {(() => {
-                const maxWardVal = Math.max(
-                  ...wards.map((w) => Math.max(w.verified_spend_zar || 0, w.blocked_fraud_zar || 0)),
-                  10000
-                );
-                return (
-                  <div className="space-y-2.5">
-                    {wards.map((w) => {
-                      const certPct = Math.round(((w.verified_spend_zar || 0) / maxWardVal) * 100);
-                      const fraudPct = Math.round(((w.blocked_fraud_zar || 0) / maxWardVal) * 100);
-                      return (
-                        <div key={w.ward_number} className="space-y-1 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-[#0F172A]">
-                              Ward {w.ward_number} — {w.name}
-                            </span>
-                            <span className="font-mono text-[11px] text-[#475569]">
-                              <b className="text-[#003A70]">{formatZar(w.verified_spend_zar)}</b>
-                              {w.blocked_fraud_zar > 0 && (
-                                <span className="text-[#C81E1E] ml-2">
-                                  / Blocked {formatZar(w.blocked_fraud_zar)}
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="w-full bg-[#F1F5F9] h-2 overflow-hidden">
-                              <div className="h-full bg-[#0066B3]" style={{ width: `${Math.max(certPct, w.verified_spend_zar > 0 ? 4 : 0)}%` }} />
-                            </div>
-                            {w.blocked_fraud_zar > 0 && (
-                              <div className="w-full bg-[#FEF2F2] h-1.5 overflow-hidden">
-                                <div className="h-full bg-[#C81E1E]" style={{ width: `${Math.max(fraudPct, 4)}%` }} />
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-
-            <div className="lg:col-span-5 bg-white rounded-[3px] border border-[#DCE3EC] p-4 shadow-2xs space-y-3">
-              <div className="border-b border-[#E2E8F0] pb-2">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#003A70]">
-                  Contractor Proof-of-Work Trust Leaderboard
-                </h3>
-                <p className="text-[11px] text-[#525866]">
-                  Ranked by 20m GPS compliance, live camera integrity &amp; SARS CSD standing
-                </p>
-              </div>
-              <div className="space-y-2.5">
-                {[...crews]
-                  .sort((a, b) => (b.trust_score || 0) - (a.trust_score || 0))
-                  .map((c, idx) => (
-                    <div key={c.id} className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]">
-                            #{idx + 1}
-                          </span>
-                          <span className="font-bold text-[#0F172A] truncate">{c.name}</span>
-                        </div>
-                        <span
-                          className={`font-mono text-[11px] font-extrabold shrink-0 ${
-                            c.status === 'SUSPENDED' || c.trust_score < 70
-                              ? 'text-[#C81E1E]'
-                              : 'text-[#003A70]'
-                          }`}
-                        >
-                          {c.trust_score}/100 {c.status === 'SUSPENDED' ? '(SUSPENDED)' : ''}
-                        </span>
-                      </div>
-                      <div className="w-full bg-[#F1F5F9] h-2 overflow-hidden">
-                        <div
-                          className={`h-full ${
-                            c.status === 'SUSPENDED' || c.trust_score < 70 ? 'bg-[#C81E1E]' : 'bg-[#003A70]'
-                          }`}
-                          style={{ width: `${c.trust_score}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-[3px] border border-[#DCE3EC] shadow-2xs overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">District &amp; Local Municipality Ward Scorecard</h2>
-              <div className="flex items-center gap-2">
-                <a
-                  href="/api/reports/fraud-export"
-                  download
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] text-xs font-bold"
-                >
-                  <FileWarning className="w-3.5 h-3.5" /> SIU Fraud CSV
-                </a>
-                <a
-                  href="/api/reports/export"
-                  download
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border border-[#C8DDF0] text-xs font-bold"
-                >
-                  <Download className="w-3.5 h-3.5" /> Full Audit CSV
-                </a>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs border border-[#DCE3EC]">
-                <thead>
-                  <tr className="bg-[#0F172A] text-white border-b-2 border-[#003A70] text-[11px] font-bold uppercase">
-                    <th className="py-2.5 px-4">Ward &amp; Municipality</th>
-                    <th className="py-2.5 px-3">Ward Councillor (WhatsApp)</th>
-                    <th className="py-2.5 px-3 text-center">Open</th>
-                    <th className="py-2.5 px-3 text-center">Certified</th>
-                    <th className="py-2.5 px-3 text-center">SLA</th>
-                    <th className="py-2.5 px-3 text-right">Certified Payouts</th>
-                    <th className="py-2.5 px-4 text-right">Ghost-Billing Blocked</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E6EC]">
-                  {wards.map((w) => (
-                    <tr key={w.ward_number} className="hover:bg-slate-50">
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">Ward {w.ward_number} — {w.name}</div>
-                        <div className="text-[11px] text-slate-500">{w.region}</div>
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="font-medium text-slate-800">{w.councillor_name}</div>
-                        <div className="font-mono text-[10px] text-emerald-700">{w.councillor_whatsapp}</div>
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono font-bold">{w.open_jobs}</td>
-                      <td className="py-3 px-3 text-center font-mono font-bold text-emerald-700">{w.verified_jobs}</td>
-                      <td className="py-3 px-3 text-center font-mono font-bold">{w.sla_pct}%</td>
-                      <td className="py-3 px-3 text-right font-mono font-semibold">{formatZar(w.verified_spend_zar)}</td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-red-700">
-                        {w.blocked_fraud_zar > 0 ? formatZar(w.blocked_fraud_zar) : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: CSD EXTERNAL CONTRACTORS */}
-      {subTab === 'FLEET' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      {/* TAB 3: CONTRACTORS */}
+      {subTab === 'CONTRACTORS' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {crews.map((crew) => {
             const isSuspended = crew.status === 'SUSPENDED';
+            const badTax = crew.csd_tax_status === 'NON_COMPLIANT';
             return (
               <div
                 key={crew.id}
-                className={`bg-white rounded-xl border p-4 shadow-2xs flex flex-col justify-between ${
-                  isSuspended ? 'border-red-300 bg-red-50/20' : 'border-slate-200'
+                className={`bg-white border rounded-[3px] p-4 flex flex-col justify-between space-y-4 ${
+                  isSuspended ? 'border-red-300 bg-red-50/20' : 'border-[#DCE3EC]'
                 }`}
               >
-                <div>
+                <div className="space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded mb-1.5 bg-slate-100 text-slate-700 border border-slate-200">
-                        {crew.entity_type === 'EXTERNAL_CONTRACTOR' ? `CSD Subcontractor • CIDB ${crew.cidb_grade}` : 'District Rapid Unit'}
-                      </span>
-                      <h3 className="text-sm font-bold text-slate-900">{crew.name}</h3>
-                      <p className="text-xs text-slate-500">{crew.department}</p>
+                      <h3 className="text-sm font-bold text-[#0F172A]">{crew.name}</h3>
+                      <div className="text-[#64748B]">Foreman: {crew.lead_name}</div>
                     </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isSuspended ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}`}>
-                      {crew.status}
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-[2px] ${isSuspended ? 'bg-[#C81E1E] text-white' : 'bg-emerald-100 text-emerald-800'}`}>
+                      {isSuspended ? 'SUSPENDED' : 'ACTIVE'}
                     </span>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">CSD Supplier Ref</span>
-                      <span className="font-mono font-semibold">{crew.csd_number}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">SARS / CSD Tax Pin</span>
-                      <span
-                        className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-[2px] ${
-                          crew.csd_tax_status === 'NON_COMPLIANT'
-                            ? 'bg-[#FEF2F2] text-[#C81E1E] border border-[#FECACA]'
-                            : 'bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]'
-                        }`}
-                      >
-                        {crew.csd_tax_status === 'NON_COMPLIANT' ? 'NON-COMPLIANT (BLOCKED)' : 'TAX COMPLIANT ✓'}
+                      <span className="text-[#64748B]">Tax Status (CSD)</span>
+                      <span className={`font-bold ${badTax ? 'text-[#C81E1E]' : 'text-emerald-700'}`}>
+                        {badTax ? 'Non-Compliant ✕' : 'Tax Compliant ✓'}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Foreman</span>
-                      <span className="font-medium">{crew.lead_name}</span>
+                      <span className="text-[#64748B]">Trust Score</span>
+                      <span className="font-mono font-bold text-[#003A70]">{crew.trust_score} / 100</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Last GPS Ping</span>
-                      <span className="font-mono text-slate-600">{formatTimeAgo(crew.last_ping_at)}</span>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${crew.trust_score >= 80 ? 'bg-[#003A70]' : 'bg-[#C81E1E]'}`}
+                        style={{ width: `${crew.trust_score}%` }}
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="font-semibold text-slate-600">Proof-of-Work Trust Score</span>
-                    <span className={`font-mono font-extrabold ${crew.trust_score >= 85 ? 'text-emerald-700' : 'text-red-700'}`}>
-                      {crew.trust_score}/100
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${crew.trust_score >= 85 ? 'bg-[#003A70]' : 'bg-[#C81E1E]'}`}
-                      style={{ width: `${crew.trust_score}%` }}
-                    />
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {crew.entity_type === 'EXTERNAL_CONTRACTOR' && (
-                      <button
-                        type="button"
-                        disabled={verifyingCsdId === crew.id}
-                        onClick={async () => {
-                          setVerifyingCsdId(crew.id);
-                          try {
-                            await api.verifyCsdSupplier(crew.csd_number);
-                            showBanner('success', `National Treasury CSD & SARS Tax Pin refreshed for ${crew.name}.`);
-                            await onRefresh();
-                          } catch (err) {
-                            showBanner('error', err.message);
-                          } finally {
-                            setVerifyingCsdId(null);
-                          }
-                        }}
-                        className="flex-1 py-1.5 px-2 rounded-[2px] bg-[#F5F7FA] hover:bg-[#EDF4FA] border border-[#DCE3EC] text-[#003A70] text-[11px] font-bold cursor-pointer"
-                      >
-                        {verifyingCsdId === crew.id ? 'Checking CSD…' : 'Re-Verify CSD Tax Pin'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={!canApprovePayment || crewStatusBusyId === crew.id}
-                      title={!canApprovePayment ? 'MFMA Sec. 65: Requires CFO or PMU Engineer role' : isSuspended ? 'Reinstate contractor to dispatch panel' : 'Suspend contractor from receiving work orders'}
-                      onClick={() => handleCrewStatusToggle(crew)}
-                      className={`inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-[2px] text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isSuspended
-                          ? 'bg-[#003A70] hover:bg-[#0066B3] text-white'
-                          : 'bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA]'
-                      }`}
-                    >
-                      {isSuspended ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldOff className="w-3.5 h-3.5" />}
-                      {crewStatusBusyId === crew.id ? 'Updating…' : isSuspended ? 'Reinstate' : 'Suspend (SIU)'}
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={!canApprovePayment || crewStatusBusyId === crew.id}
+                    onClick={() => handleCrewStatusToggle(crew)}
+                    className={`flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 text-xs font-bold rounded-[2px] cursor-pointer disabled:opacity-40 ${
+                      isSuspended
+                        ? 'bg-[#003A70] hover:bg-[#0066B3] text-white'
+                        : 'bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA]'
+                    }`}
+                  >
+                    {isSuspended ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldOff className="w-3.5 h-3.5" />}
+                    {isSuspended ? 'Reinstate' : 'Suspend'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setPenaltyCrewId(crew.id)}
-                    className="mt-2 w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] text-white text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 py-1.5 px-2.5 bg-[#F8FAFC] hover:bg-[#EDF4FA] text-[#003A70] border border-[#CBD5E1] text-xs font-bold rounded-[2px] cursor-pointer"
                   >
                     <Gavel className="w-3.5 h-3.5" />
-                    SLA Penalty &amp; CIDB / Treasury Blacklist Notice
+                    Penalty Notice
                   </button>
                 </div>
               </div>
@@ -1429,104 +729,75 @@ export default function ExecutiveDashboard({
         </div>
       )}
 
-      {/* TAB 6: MFMA AUDIT TRAIL */}
-      {subTab === 'AUDIT' && (
-        <div className="bg-white rounded-[3px] border border-[#DCE3EC] shadow-2xs overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-[#DCE3EC] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#003A70]">
-                MFMA &amp; Auditor-General (AGSA) Tamper-Evident Hash-Chained Audit Ledger
-              </h2>
-              <p className="text-[11px] text-[#525866]">
-                Every event links cryptographically to the previous record&apos;s SHA-256 digest so deletions or edits are immediately detectable.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-mono text-slate-500">{auditLogs.length} events</span>
+      {/* TAB 4: ADMIN, SECURITY, ERP, AUDIT & NATIONAL ROLL-UP (Neatly Organized!) */}
+      {subTab === 'ADMIN' && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2 bg-white border border-[#DCE3EC] p-2.5 rounded-[3px]">
+            {[
+              { id: 'GOVERNANCE', label: 'Manage Officials, Contractors & Wards' },
+              { id: 'SECURITY_ERP', label: 'ERP Payments, Backups & Security Score' },
+              { id: 'AUDIT', label: 'Audit Trail (Tamper Check)' },
+              { id: 'NATIONAL', label: 'National Roll-Up (All Provinces)' },
+            ].map((item) => (
               <button
+                key={item.id}
                 type="button"
-                disabled={verifyingChain}
-                onClick={handleVerifyAuditChain}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-50 text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                onClick={() => setAdminView(item.id)}
+                className={`px-3 py-1.5 text-xs font-bold rounded-[2px] cursor-pointer border ${
+                  adminView === item.id
+                    ? 'bg-[#003A70] text-white border-[#003A70]'
+                    : 'bg-[#F8FAFC] text-[#334155] hover:bg-[#EDF4FA] border-[#DCE3EC]'
+                }`}
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {verifyingChain ? 'Verifying SHA-256 Chain…' : 'Verify Audit Chain Integrity (AGSA)'}
+                {item.label}
               </button>
-            </div>
+            ))}
           </div>
 
-          {auditChainReport && (
-            <div
-              className={`px-4 py-3 border-b text-xs flex flex-wrap items-center justify-between gap-2 ${
-                auditChainReport.intact
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                  : 'bg-red-50 border-red-200 text-red-900'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-bold">
-                {auditChainReport.intact ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                ) : (
-                  <ShieldAlert className="w-4 h-4 text-red-700 shrink-0" />
-                )}
-                <span>
-                  {auditChainReport.intact
-                    ? `CRYPTOGRAPHIC CHAIN INTACT ✓ — ${auditChainReport.verified_entries} / ${auditChainReport.total_entries} audit entries verified with ZERO tampering.`
-                    : `CHAIN BREAK DETECTED at Entry #${auditChainReport.broken_at_id}! Possible unauthorized database tampering.`}
-                </span>
+          {adminView === 'GOVERNANCE' && (
+            <AdminGovernancePanel activeRole={activeRole} wards={wards} crews={crews} onRefresh={onRefresh} />
+          )}
+
+          {adminView === 'SECURITY_ERP' && <IntegrationsConsole onRefresh={onRefresh} />}
+
+          {adminView === 'AUDIT' && (
+            <div className="bg-white border border-[#DCE3EC] rounded-[3px] overflow-hidden">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#DCE3EC] flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#003A70]">Tamper-Proof Audit Trail ({auditLogs.length} events)</h2>
+                <button
+                  type="button"
+                  disabled={verifyingChain}
+                  onClick={handleVerifyAuditChain}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold rounded-[2px] cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {verifyingChain ? 'Checking…' : 'Verify Zero Tampering'}
+                </button>
               </div>
-              <span className="font-mono text-[10px] bg-white px-2 py-0.5 border border-slate-200">
-                HEAD SHA-256: {String(auditChainReport.head_hash || '').slice(0, 18)}…
-              </span>
+              {auditChainReport && (
+                <div className={`px-4 py-2.5 border-b text-xs font-bold ${auditChainReport.intact ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-red-50 text-red-900 border-red-200'}`}>
+                  {auditChainReport.intact
+                    ? `✓ Verified: All ${auditChainReport.verified_entries} audit entries are intact with zero tampering.`
+                    : `Warning: Tampering detected at entry #${auditChainReport.broken_at_id}.`}
+                </div>
+              )}
+              <div className="divide-y divide-slate-100 text-xs">
+                {auditLogs.map((log) => (
+                  <div key={log.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-[#003A70] mr-2">{log.actor}</span>
+                      <span className="text-slate-600">{log.details}</span>
+                    </div>
+                    <span className="font-mono text-[11px] text-slate-400 shrink-0">{formatDateTime(log.created_at)}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
-          <div className="divide-y divide-slate-100">
-            {auditLogs.map((log) => (
-              <div key={log.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded ${
-                        log.severity === 'CRITICAL'
-                          ? 'bg-red-100 text-red-800'
-                          : log.severity === 'SUCCESS'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {log.action}
-                    </span>
-                    {log.work_order_id && (
-                      <button
-                        type="button"
-                        onClick={() => setVerifyModalOrderId(log.work_order_id)}
-                        className="font-mono text-xs font-bold text-[#0066B3] hover:underline cursor-pointer"
-                      >
-                        {log.work_order_id}
-                      </button>
-                    )}
-                    <span className="text-xs font-semibold text-slate-800">{log.actor}</span>
-                    {log.entry_hash && (
-                      <span className="font-mono text-[9px] px-1.5 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0] rounded-[2px]">
-                        SHA-256: {log.entry_hash.slice(0, 12)}…
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-600">{log.details}</p>
-                </div>
-                <span className="font-mono text-[11px] text-slate-400 shrink-0">{formatDateTime(log.created_at)}</span>
-              </div>
-            ))}
-          </div>
+          {adminView === 'NATIONAL' && <NationalRollupPanel />}
         </div>
       )}
-
-      {/* TAB 7: ENTERPRISE INTEGRATIONS & SA CLOUD READINESS */}
-      {subTab === 'INTEGRATIONS' && <IntegrationsConsole onRefresh={onRefresh} />}
-
-      {/* TAB 8: NATIONAL MULTI-MUNICIPALITY & PROVINCIAL TREASURY ROLL-UP */}
-      {subTab === 'NATIONAL' && <NationalRollupPanel />}
 
       {/* Modals */}
       <VerificationModal
@@ -1542,19 +813,8 @@ export default function ExecutiveDashboard({
         }}
       />
 
-      <ForensicDossierModal
-        workOrderId={dossierOrderId}
-        onClose={() => setDossierOrderId(null)}
-      />
-
-      <NewDispatchModal
-        open={dispatchModalOpen}
-        onClose={() => setDispatchModalOpen(false)}
-        wards={wards}
-        crews={crews}
-        onCreated={() => onRefresh()}
-      />
-
+      <ForensicDossierModal workOrderId={dossierOrderId} onClose={() => setDossierOrderId(null)} />
+      <NewDispatchModal open={dispatchModalOpen} onClose={() => setDispatchModalOpen(false)} wards={wards} crews={crews} onCreated={() => onRefresh()} />
       <CertificateModal
         certificate={activeCertificate}
         onClose={() => setActiveCertificate(null)}
@@ -1567,33 +827,10 @@ export default function ExecutiveDashboard({
             : undefined
         }
       />
-
-      <WhatsAppCardModal
-        item={activeWhatsAppItem}
-        onClose={() => setActiveWhatsAppItem(null)}
-        onSent={() => onRefresh()}
-      />
-
-      <MayCoBriefModal
-        open={mayCoBriefOpen}
-        onClose={() => setMayCoBriefOpen(false)}
-        summary={summary}
-        crews={crews}
-        certificates={certificates}
-      />
-
-      <PenaltyBlacklistModal
-        crewId={penaltyCrewId}
-        activeRole={activeRole}
-        onClose={() => setPenaltyCrewId(null)}
-        onFiled={() => onRefresh()}
-      />
-
-      <ExecutivePitchTour
-        activeStepIndex={pitchStepIdx}
-        onSelectStep={applyPitchStep}
-        onClose={closePitchTour}
-      />
+      <WhatsAppCardModal item={activeWhatsAppItem} onClose={() => setActiveWhatsAppItem(null)} onSent={() => onRefresh()} />
+      <MayCoBriefModal open={mayCoBriefOpen} onClose={() => setMayCoBriefOpen(false)} summary={summary} crews={crews} certificates={certificates} />
+      <PenaltyBlacklistModal crewId={penaltyCrewId} activeRole={activeRole} onClose={() => setPenaltyCrewId(null)} onFiled={() => onRefresh()} />
+      <ExecutivePitchTour activeStepIndex={pitchStepIdx} onSelectStep={applyPitchStep} onClose={closePitchTour} />
     </div>
   );
 }

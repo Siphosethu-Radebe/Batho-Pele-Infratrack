@@ -25,11 +25,17 @@ import {
   authenticateCrewForeman,
   revokeSessionToken,
   updateUserPassword,
+  listOfficialUsers,
+  createOfficialUser,
+  updateOfficialUser,
+  getExpectedCrewPin,
+  ROLE_TEMPLATES,
   assertProductionSecrets,
   requireAuth,
   requirePermission,
   getSsoStatus,
 } from './auth.js';
+import { getObjectStorageStatus } from './storage/objectStorage.js';
 import {
   getWhatsAppIntegrationStatus,
   dispatchWhatsAppCloudMessage,
@@ -252,6 +258,9 @@ app.post('/api/auth/login', loginRateLimiter, (req, res) => {
   if (!result) {
     return res.status(401).json({ error: 'Invalid municipal credentials.' });
   }
+  if (result.disabled) {
+    return res.status(403).json({ error: result.error });
+  }
   if (result.mfaRequired) {
     return res.status(403).json({ mfa_required: true, error: result.error });
   }
@@ -417,6 +426,7 @@ app.get('/api/integrations/status', (_req, res) => {
     gemini_vision: getGeminiVisionStatus(),
     ussd_sms: getUssdSmsStatus(),
     backup: getBackupStatus(),
+    object_storage: getObjectStorageStatus(),
     security: {
       production_lockout: isProductionLockout(),
       rate_limiting_active: true,
@@ -1687,18 +1697,46 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
   res.json({ work_order: updated, evaluation, visual_audit: visualAudit });
 });
 
-// Municipal Manager / PMU Verification -> Automatically Issues MFMA Completion Certificate + Auto-Dispatches Councillor WhatsApp Card
+// Municipal Manager / PMU Two-Stage Verification (Stage 1: PMU Technical Sign-Off -> Stage 2: CFO Certificate & WhatsApp)
 app.post('/api/work-orders/:id/verify', requirePermission('canApprovePayment'), (req, res) => {
   const { decision, notes = '', verifier_name = 'M. Nkomo (Director: Infrastructure & PMU)' } = req.body || {};
   const wo = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
   if (!wo) return res.status(404).json({ error: 'Work order not found' });
 
   const action = String(decision || '').toUpperCase();
-  if (!['APPROVE', 'REJECT', 'ESCALATE_SIU'].includes(action)) {
-    return res.status(400).json({ error: 'decision must be APPROVE, REJECT, or ESCALATE_SIU' });
+  if (!['TECH_SIGN_OFF', 'APPROVE', 'REJECT', 'ESCALATE_SIU'].includes(action)) {
+    return res.status(400).json({ error: 'decision must be TECH_SIGN_OFF, APPROVE, REJECT, or ESCALATE_SIU' });
   }
 
   const now = new Date().toISOString();
+  if (action === 'TECH_SIGN_OFF') {
+    const signer = req.user?.name ? `${req.user.name} (${req.user.title})` : verifier_name;
+    db.prepare(`
+      UPDATE work_orders
+      SET status = 'PMU_TECH_APPROVED', pmu_signed_by = ?, pmu_signed_at = ?, pmu_tech_notes = ?
+      WHERE id = ?
+    `).run(
+      signer,
+      now,
+      notes.trim() || 'Stage 1 PMU Technical Sign-Off passed (20m GPS, AI Visual Grade, BoQ & duration verified). Ready for CFO Final EFT Release.',
+      wo.id
+    );
+    logAudit({
+      workOrderId: wo.id,
+      crewId: wo.assigned_crew_id,
+      actor: req.user?.name || verifier_name,
+      actorRole: req.user?.title || 'PMU Technical Verification Engineer',
+      action: 'STAGE1_PMU_TECH_SIGNED_OFF',
+      severity: 'SUCCESS',
+      details: `Stage 1 Technical QA approved on ${wo.id}. Queued for Stage 2 CFO MFMA Sec. 65 payment certificate.`,
+    });
+    const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+    broadcastLiveEvent('PMU_TECH_SIGNED_OFF', {
+      work_order_id: wo.id,
+      summary: `Stage 1 PMU Technical Sign-Off completed on ${wo.id} — awaiting CFO release`,
+    });
+    return res.json({ work_order: updated });
+  }
   let newStatus = wo.status;
   let newInvoiceStatus = wo.invoice_status;
   let certNumber = wo.certificate_number;
@@ -2116,6 +2154,7 @@ app.get('/api/crews', (_req, res) => {
       blocked_billing_zar: mine
         .filter((o) => o.status === 'FLAGGED_FRAUD')
         .reduce((s, o) => s + (o.claimed_cost_zar || 0), 0),
+      ...(isProductionLockout() ? {} : { demo_field_pin: getExpectedCrewPin(c.id) }),
     };
   });
 
@@ -2642,6 +2681,186 @@ app.post('/api/admin/popia/anonymize', requirePermission('canApprovePayment'), (
     anonymized_records: affected,
     message: `POPIA Section 24 Erasure Complete: ${affected} personal record(s) anonymized cleanly.`,
   });
+});
+
+// Contractor Appeal / Re-Inspection Request on Rejected or Disputed Jobs
+app.post('/api/work-orders/:id/appeal', (req, res) => {
+  const { crew_id, reason = '' } = req.body || {};
+  const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+  const submittingCrewId = req.user?.role === 'FIELD_FOREMAN' ? req.user.crewId : crew_id || wo.assigned_crew_id;
+  if (wo.assigned_crew_id && submittingCrewId && wo.assigned_crew_id !== submittingCrewId) {
+    return res.status(403).json({ error: 'Crew Ownership Violation: Cannot appeal another contractor work order.' });
+  }
+  const cleanReason = String(reason || '').trim() || 'Remediation completed on site; requesting PMU re-inspection.';
+  db.prepare(`
+    UPDATE work_orders
+    SET contractor_appeal_note = ?, status = CASE WHEN status = 'REJECTED' THEN 'PENDING_VERIFICATION' ELSE status END
+    WHERE id = ?
+  `).run(cleanReason, wo.id);
+
+  logAudit({
+    workOrderId: wo.id,
+    crewId: submittingCrewId,
+    actor: req.user?.name || 'Contractor Foreman',
+    actorRole: 'Contractor Self-Service Appeal',
+    action: 'CONTRACTOR_APPEAL_SUBMITTED',
+    severity: 'INFO',
+    details: `Submitted formal appeal/re-inspection request on ${wo.id}: "${cleanReason}"`,
+  });
+  const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  broadcastLiveEvent('CONTRACTOR_APPEAL', {
+    work_order_id: wo.id,
+    summary: `Contractor submitted re-inspection appeal on ${wo.id}`,
+  });
+  res.json({ work_order: updated });
+});
+
+// =========================================================================
+// REAL ADMIN & GOVERNANCE CRUD APIs (OFFICIALS, CSD CONTRACTORS, WARDS)
+// =========================================================================
+app.get('/api/admin/users', requireAuth, (_req, res) => {
+  res.json({ users: listOfficialUsers(), roles: ROLE_TEMPLATES });
+});
+
+app.post('/api/admin/users', requirePermission('canApprovePayment'), (req, res) => {
+  const result = createOfficialUser(req.body || {});
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  logAudit({
+    actor: req.user?.name || 'Municipal Administrator',
+    actorRole: req.user?.title || 'Governance Admin',
+    action: 'OFFICIAL_USER_CREATED',
+    severity: 'SUCCESS',
+    details: `Created official account ${result.user.email} (${result.user.name} — ${result.user.role}) with salted scrypt auth.`,
+  });
+  res.status(201).json({ user: result.user });
+});
+
+app.patch('/api/admin/users/:id', requirePermission('canApprovePayment'), (req, res) => {
+  const result = updateOfficialUser(req.params.id, req.body || {});
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  logAudit({
+    actor: req.user?.name || 'Municipal Administrator',
+    actorRole: req.user?.title || 'Governance Admin',
+    action: 'OFFICIAL_USER_UPDATED',
+    severity: 'INFO',
+    details: `Updated official ${result.user.email}: role=${result.user.role}, active=${result.user.active}, mfa=${result.user.mfaRequired}.`,
+  });
+  res.json({ user: result.user });
+});
+
+app.post('/api/crews', requirePermission('canApprovePayment'), async (req, res) => {
+  const {
+    name,
+    entity_type = 'EXTERNAL_CONTRACTOR',
+    department = 'SANRAL / Municipal Roads Subcontractor',
+    csd_number,
+    cidb_grade = '4CE',
+    vehicle_reg = 'GP 000 AA',
+    lead_name,
+    lead_phone = '+27820000000',
+  } = req.body || {};
+
+  if (!name?.trim() || !lead_name?.trim()) {
+    return res.status(400).json({ error: 'Contractor legal name and Foreman name are required.' });
+  }
+  const cleanCsd = String(csd_number || `MAAA${Math.floor(1000000 + Math.random() * 8999999)}`).trim().toUpperCase();
+  let taxStatus = 'COMPLIANT';
+  try {
+    const csdCheck = await verifyCsdSupplier(cleanCsd);
+    if (csdCheck?.found && csdCheck.taxComplianceStatus) {
+      taxStatus = csdCheck.taxComplianceStatus;
+    }
+  } catch {
+    // Keep compliant default for newly onboarded vendor
+  }
+
+  const id = `CONT-${Date.now().toString().slice(-5)}`;
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO crews (
+      id, name, entity_type, department, csd_number, csd_tax_status, cidb_grade,
+      vehicle_reg, lead_name, lead_phone, status, current_lat, current_lng, last_ping_at, trust_score
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'IDLE', -26.6731, 27.9261, ?, 90)
+  `).run(id, name.trim(), entity_type, department, cleanCsd, taxStatus, cidb_grade, vehicle_reg.trim(), lead_name.trim(), lead_phone.trim(), now);
+
+  const created = db.prepare('SELECT * FROM crews WHERE id = ?').get(id);
+  const fieldPin = getExpectedCrewPin(id);
+  logAudit({
+    crewId: id,
+    actor: req.user?.name || 'SCM / PMU Administrator',
+    actorRole: req.user?.title || 'Contractor Panel Onboarding',
+    action: 'CONTRACTOR_ONBOARDED',
+    severity: 'SUCCESS',
+    details: `Onboarded ${created.name} (CSD ${cleanCsd}, CIDB ${cidb_grade}, Tax ${taxStatus}). Issued Foreman Field PIN.`,
+  });
+  broadcastLiveEvent('CONTRACTOR_ONBOARDED', {
+    crew_id: id,
+    summary: `Onboarded CSD contractor ${created.name} (${cleanCsd})`,
+  });
+  res.status(201).json({ crew: created, field_pin: fieldPin });
+});
+
+app.post('/api/wards', requirePermission('canApprovePayment'), (req, res) => {
+  const {
+    ward_number,
+    name,
+    region = 'Emfuleni Local Municipality',
+    councillor_name,
+    councillor_whatsapp = '+27820000000',
+    lat = -26.68,
+    lng = 27.89,
+    population = 28000,
+    annual_maintenance_budget_zar = 2400000,
+  } = req.body || {};
+
+  const num = Number(ward_number);
+  if (!Number.isFinite(num) || num < 1 || !name?.trim() || !councillor_name?.trim()) {
+    return res.status(400).json({ error: 'Valid ward_number, ward name, and councillor_name are required.' });
+  }
+  const exists = db.prepare('SELECT ward_number FROM wards WHERE ward_number = ?').get(num);
+  if (exists) return res.status(400).json({ error: `Ward ${num} already exists.` });
+
+  db.prepare(`
+    INSERT INTO wards (ward_number, name, region, councillor_name, councillor_whatsapp, lat, lng, population, annual_maintenance_budget_zar)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(num, name.trim(), region.trim(), councillor_name.trim(), councillor_whatsapp.trim(), Number(lat), Number(lng), Number(population), Number(annual_maintenance_budget_zar));
+
+  logAudit({
+    actor: req.user?.name || 'Municipal Administrator',
+    actorRole: req.user?.title || 'Ward Registry Admin',
+    action: 'WARD_CREATED',
+    severity: 'SUCCESS',
+    details: `Registered Ward ${num} (${name.trim()}) with annual budget R${Number(annual_maintenance_budget_zar).toLocaleString()} and Councillor ${councillor_name.trim()}.`,
+  });
+  res.status(201).json({ ward: db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(num) });
+});
+
+app.patch('/api/wards/:wardNumber', requirePermission('canApprovePayment'), (req, res) => {
+  const num = Number(req.params.wardNumber);
+  const existing = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(num);
+  if (!existing) return res.status(404).json({ error: `Ward ${num} not found.` });
+
+  const nextBudget =
+    req.body?.annual_maintenance_budget_zar !== undefined
+      ? Number(req.body.annual_maintenance_budget_zar)
+      : existing.annual_maintenance_budget_zar;
+  const nextCllr = req.body?.councillor_name?.trim() || existing.councillor_name;
+  const nextWa = req.body?.councillor_whatsapp?.trim() || existing.councillor_whatsapp;
+
+  db.prepare(`
+    UPDATE wards SET annual_maintenance_budget_zar = ?, councillor_name = ?, councillor_whatsapp = ?
+    WHERE ward_number = ?
+  `).run(nextBudget, nextCllr, nextWa, num);
+
+  logAudit({
+    actor: req.user?.name || 'Municipal Administrator',
+    actorRole: req.user?.title || 'Budget & Ward Admin',
+    action: 'WARD_BUDGET_UPDATED',
+    severity: 'INFO',
+    details: `Updated Ward ${num} (${existing.name}): Budget R${nextBudget.toLocaleString()}, Councillor ${nextCllr}.`,
+  });
+  res.json({ ward: db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(num) });
 });
 
 // Automated AES-256-GCM Encrypted POPIA Database Backups

@@ -105,6 +105,10 @@ export function initSchema() {
       before_phash TEXT,
       after_phash TEXT,
       visual_audit_json TEXT,
+      pmu_signed_by TEXT,
+      pmu_signed_at TEXT,
+      pmu_tech_notes TEXT,
+      contractor_appeal_note TEXT,
       created_at TEXT NOT NULL,
       dispatched_at TEXT,
       completed_at TEXT,
@@ -178,6 +182,22 @@ export function initSchema() {
       created_at TEXT NOT NULL,
       prev_hash TEXT NOT NULL DEFAULT 'GENESIS_MFMA_LEDGER',
       entry_hash TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      title TEXT NOT NULL,
+      badge TEXT NOT NULL,
+      can_approve_payment INTEGER NOT NULL DEFAULT 0,
+      can_dispatch INTEGER NOT NULL DEFAULT 0,
+      mfa_required INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      last_login_at TEXT,
+      created_at TEXT NOT NULL
     );
   `);
 }
@@ -327,6 +347,12 @@ try {
       db.exec('ALTER TABLE work_orders ADD COLUMN before_phash TEXT;');
       db.exec('ALTER TABLE work_orders ADD COLUMN after_phash TEXT;');
       db.exec('ALTER TABLE work_orders ADD COLUMN visual_audit_json TEXT;');
+    }
+    if (woCols.length > 0 && !woCols.includes('pmu_signed_by')) {
+      db.exec('ALTER TABLE work_orders ADD COLUMN pmu_signed_by TEXT;');
+      db.exec('ALTER TABLE work_orders ADD COLUMN pmu_signed_at TEXT;');
+      db.exec('ALTER TABLE work_orders ADD COLUMN pmu_tech_notes TEXT;');
+      db.exec('ALTER TABLE work_orders ADD COLUMN contractor_appeal_note TEXT;');
     }
     const certCols = db.prepare('PRAGMA table_info(certificates)').all().map((c) => c.name);
     if (certCols.length > 0 && !certCols.includes('retention_status')) {

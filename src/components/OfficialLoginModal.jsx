@@ -9,8 +9,10 @@ export default function OfficialLoginModal({
   onClose,
   onAuthenticated,
 }) {
-  const [email, setEmail] = useState('cfo@sedibeng.gov.za');
+  const [email, setEmail] = useState('pmu@sedibeng.gov.za');
   const [password, setPassword] = useState('Password123!');
+  const [mfaCode, setMfaCode] = useState('');
+  const [needMfa, setNeedMfa] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [ssoNotice, setSsoNotice] = useState('');
@@ -23,13 +25,16 @@ export default function OfficialLoginModal({
     setError('');
     setSsoNotice('');
     try {
-      const res = await api.login(email.trim(), password);
+      const res = await api.login(email.trim(), password, mfaCode);
       if (res?.token && res?.user) {
         setAuthSession({ token: res.token, role: res.user.role });
         onAuthenticated?.(res.user);
         onClose?.();
       }
     } catch (err) {
+      if (String(err.message || '').toLowerCase().includes('mfa')) {
+        setNeedMfa(true);
+      }
       setError(err.message || 'Authentication failed.');
     } finally {
       setSubmitting(false);
@@ -138,6 +143,19 @@ export default function OfficialLoginModal({
                 className="w-full border border-[#CBD5E1] px-3 py-2 text-xs font-mono focus:outline-none focus:border-[#0066B3]"
               />
             </div>
+
+            {needMfa && (
+              <div>
+                <label className="block font-bold text-[#003A70] mb-1">6-Digit MFA Verification Code</label>
+                <input
+                  type="text"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="Enter 6-digit MFA code"
+                  className="w-full border-2 border-[#0066B3] px-3 py-2 text-xs font-mono"
+                />
+              </div>
+            )}
 
             <button
               type="submit"

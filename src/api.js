@@ -76,6 +76,24 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  submitContractorAppeal: (id, payload) =>
+    request(`/work-orders/${id}/appeal`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getUsers: () => request('/admin/users'),
+  createUser: (payload) =>
+    request('/admin/users', { method: 'POST', body: JSON.stringify(payload) }),
+  updateUser: (id, payload) =>
+    request(`/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  changePassword: (payload) =>
+    request('/auth/change-password', { method: 'POST', body: JSON.stringify(payload) }),
+  createCrew: (payload) =>
+    request('/crews', { method: 'POST', body: JSON.stringify(payload) }),
+  createWard: (payload) =>
+    request('/wards', { method: 'POST', body: JSON.stringify(payload) }),
+  updateWard: (wardNumber, payload) =>
+    request(`/wards/${encodeURIComponent(wardNumber)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   getCertificates: () => request('/certificates'),
   getWhatsAppNotifications: () => request('/whatsapp/notifications'),
   sendWhatsAppProof: (id, payload = {}) =>
@@ -124,8 +142,8 @@ export const api = {
   verifyEncryptedBackup: (filename) =>
     request('/admin/backups/verify', { method: 'POST', body: JSON.stringify({ filename }) }),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
-  login: (email, password) =>
-    request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  login: (email, password, mfa_code = '') =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, mfa_code }) }),
   getAuthMe: () => request('/auth/me'),
   getIntegrationsStatus: () => request('/integrations/status'),
   verifyCsdSupplier: (csdNumber) =>
@@ -243,8 +261,12 @@ export const STATUS_META = {
     badgeClass: 'bg-cyan-50 text-cyan-800 border-cyan-200',
   },
   PENDING_VERIFICATION: {
-    label: 'Awaiting Certificate',
+    label: 'Awaiting PMU QA',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+  },
+  PMU_TECH_APPROVED: {
+    label: 'Stage 1 PMU Passed (Awaiting CFO)',
+    badgeClass: 'bg-[#EDF4FA] text-[#003A70] border-[#0066B3] font-semibold',
   },
   VERIFIED: {
     label: 'Certified & Verified',

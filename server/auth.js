@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { db } from './db.js';
 import { isProductionLockout } from './security.js';
 
 const DEFAULT_DEV_SECRET = 'batho-pele-dev-mfma-secret-change-in-prod';
@@ -19,9 +20,11 @@ export function verifyPasswordScrypt(password, storedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-// Fail-closed secret check for Production Lockout Mode
 export function assertProductionSecrets() {
-  const usingDefaultJwt = !process.env.JWT_SECRET || process.env.JWT_SECRET === DEFAULT_DEV_SECRET || process.env.JWT_SECRET.length < 32;
+  const usingDefaultJwt =
+    !process.env.JWT_SECRET ||
+    process.env.JWT_SECRET === DEFAULT_DEV_SECRET ||
+    process.env.JWT_SECRET.length < 32;
   if (isProductionLockout() && usingDefaultJwt) {
     throw new Error(
       'SECURITY FATAL: Production Lockout requires JWT_SECRET env var (>= 32 random chars). Refusing to start with default dev secret.'
@@ -33,62 +36,205 @@ export function assertProductionSecrets() {
   };
 }
 
-// Seeded municipal officials stored with salted scrypt password hashes (never plaintext!)
-const INITIAL_PASSWORD = process.env.SEED_OFFICIAL_PASSWORD || 'Password123!';
-
-export const SYSTEM_USERS = [
-  {
-    id: 'USR-CFO-01',
-    email: 'cfo@sedibeng.gov.za',
-    passwordHash: hashPasswordScrypt(INITIAL_PASSWORD),
-    mfaRequired: Boolean(process.env.CFO_MFA_REQUIRED === 'true'),
-    name: 'M. Nkomo',
-    role: 'CFO_GATEKEEPER',
+export const ROLE_TEMPLATES = {
+  CFO_GATEKEEPER: {
     title: 'CFO / MFMA Payment Gatekeeper',
     badge: 'MFMA Sec. 65 Signatory',
     canApprovePayment: true,
     canDispatch: false,
   },
-  {
-    id: 'USR-PMU-02',
-    email: 'pmu@sedibeng.gov.za',
-    passwordHash: hashPasswordScrypt(INITIAL_PASSWORD),
-    mfaRequired: false,
-    name: 'Eng. T. Dlamini',
-    role: 'PMU_ENGINEER',
+  PMU_ENGINEER: {
     title: 'PMU Technical Verification Engineer',
     badge: 'Technical QA & Dispatch',
     canApprovePayment: true,
     canDispatch: true,
   },
-  {
-    id: 'USR-DSP-03',
-    email: 'dispatch@sedibeng.gov.za',
-    passwordHash: hashPasswordScrypt(INITIAL_PASSWORD),
-    mfaRequired: false,
-    name: 'L. Maseko',
-    role: 'DISPATCH_OFFICER',
+  DISPATCH_OFFICER: {
     title: 'District Dispatch Officer',
     badge: 'Dispatch Only (Segregated)',
     canApprovePayment: false,
     canDispatch: true,
   },
-  {
-    id: 'USR-MAY-04',
-    email: 'mayor@sedibeng.gov.za',
-    passwordHash: hashPasswordScrypt(INITIAL_PASSWORD),
-    mfaRequired: false,
-    name: 'Cllr. S. Mahlangu',
-    role: 'EXEC_MAYOR',
+  EXEC_MAYOR: {
     title: 'Executive Mayor (Oversight)',
     badge: 'Read-Only Oversight',
     canApprovePayment: false,
     canDispatch: false,
   },
-];
+};
+
+const INITIAL_PASSWORD = process.env.SEED_OFFICIAL_PASSWORD || 'Password123!';
+
+function rowToSafeUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    title: row.title,
+    badge: row.badge,
+    canApprovePayment: Boolean(row.can_approve_payment),
+    canDispatch: Boolean(row.can_dispatch),
+    mfaRequired: Boolean(row.mfa_required),
+    active: Boolean(row.active),
+    lastLoginAt: row.last_login_at || null,
+    createdAt: row.created_at,
+  };
+}
+
+export function ensureDefaultUsers() {
+  const count = db.prepare('SELECT COUNT(*) AS cnt FROM users').get()?.cnt || 0;
+  if (count > 0) return;
+
+  const now = new Date().toISOString();
+  const defaults = [
+    {
+      id: 'USR-CFO-01',
+      email: 'cfo@sedibeng.gov.za',
+      name: 'M. Nkomo',
+      role: 'CFO_GATEKEEPER',
+      mfa: process.env.CFO_MFA_REQUIRED === 'true' ? 1 : 0,
+    },
+    {
+      id: 'USR-PMU-02',
+      email: 'pmu@sedibeng.gov.za',
+      name: 'Eng. T. Dlamini',
+      role: 'PMU_ENGINEER',
+      mfa: 0,
+    },
+    {
+      id: 'USR-DSP-03',
+      email: 'dispatch@sedibeng.gov.za',
+      name: 'L. Maseko',
+      role: 'DISPATCH_OFFICER',
+      mfa: 0,
+    },
+    {
+      id: 'USR-MAY-04',
+      email: 'mayor@sedibeng.gov.za',
+      name: 'Cllr. S. Mahlangu',
+      role: 'EXEC_MAYOR',
+      mfa: 0,
+    },
+  ];
+
+  const ins = db.prepare(`
+    INSERT OR IGNORE INTO users (
+      id, email, password_hash, name, role, title, badge,
+      can_approve_payment, can_dispatch, mfa_required, active, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `);
+
+  for (const u of defaults) {
+    const tpl = ROLE_TEMPLATES[u.role];
+    ins.run(
+      u.id,
+      u.email,
+      hashPasswordScrypt(INITIAL_PASSWORD),
+      u.name,
+      u.role,
+      tpl.title,
+      tpl.badge,
+      tpl.canApprovePayment ? 1 : 0,
+      tpl.canDispatch ? 1 : 0,
+      u.mfa,
+      now
+    );
+  }
+}
+
+ensureDefaultUsers();
+
+export function listOfficialUsers() {
+  ensureDefaultUsers();
+  return db.prepare('SELECT * FROM users ORDER BY created_at ASC').all().map(rowToSafeUser);
+}
+
+export function createOfficialUser({ email, password, name, role, title, mfaRequired = false }) {
+  ensureDefaultUsers();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanName = String(name || '').trim();
+  const tpl = ROLE_TEMPLATES[role];
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { ok: false, error: 'Valid official email address is required.' };
+  }
+  if (!cleanName) return { ok: false, error: 'Official full name is required.' };
+  if (!tpl) return { ok: false, error: `Invalid MFMA role. Use: ${Object.keys(ROLE_TEMPLATES).join(', ')}` };
+  if (!password || String(password).length < 10) {
+    return { ok: false, error: 'Password must be at least 10 characters.' };
+  }
+
+  const exists = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(cleanEmail);
+  if (exists) return { ok: false, error: `An official account for ${cleanEmail} already exists.` };
+
+  const id = `USR-${role.slice(0, 3)}-${Date.now().toString().slice(-4)}`;
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO users (
+      id, email, password_hash, name, role, title, badge,
+      can_approve_payment, can_dispatch, mfa_required, active, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+  `).run(
+    id,
+    cleanEmail,
+    hashPasswordScrypt(password),
+    cleanName,
+    role,
+    title?.trim() || tpl.title,
+    tpl.badge,
+    tpl.canApprovePayment ? 1 : 0,
+    tpl.canDispatch ? 1 : 0,
+    mfaRequired ? 1 : 0,
+    now
+  );
+
+  return { ok: true, user: rowToSafeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) };
+}
+
+export function updateOfficialUser(id, { role, active, mfaRequired, newPassword }) {
+  ensureDefaultUsers();
+  const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!existing) return { ok: false, error: 'Official user not found.' };
+
+  let nextRole = existing.role;
+  let nextTitle = existing.title;
+  let nextBadge = existing.badge;
+  let nextApprove = existing.can_approve_payment;
+  let nextDispatch = existing.can_dispatch;
+
+  if (role && ROLE_TEMPLATES[role]) {
+    const tpl = ROLE_TEMPLATES[role];
+    nextRole = role;
+    nextTitle = tpl.title;
+    nextBadge = tpl.badge;
+    nextApprove = tpl.canApprovePayment ? 1 : 0;
+    nextDispatch = tpl.canDispatch ? 1 : 0;
+  }
+
+  const nextActive = typeof active === 'boolean' ? (active ? 1 : 0) : existing.active;
+  const nextMfa = typeof mfaRequired === 'boolean' ? (mfaRequired ? 1 : 0) : existing.mfa_required;
+  let nextHash = existing.password_hash;
+
+  if (newPassword) {
+    if (String(newPassword).length < 10) {
+      return { ok: false, error: 'Reset password must be at least 10 characters.' };
+    }
+    nextHash = hashPasswordScrypt(newPassword);
+  }
+
+  db.prepare(`
+    UPDATE users
+    SET role = ?, title = ?, badge = ?, can_approve_payment = ?, can_dispatch = ?,
+        active = ?, mfa_required = ?, password_hash = ?
+    WHERE id = ?
+  `).run(nextRole, nextTitle, nextBadge, nextApprove, nextDispatch, nextActive, nextMfa, nextHash, id);
+
+  return { ok: true, user: rowToSafeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) };
+}
 
 // In-memory revoked token JTI blacklist (bounded & auto-pruned on expiry)
-const revokedTokens = new Map(); // jti -> expEpochSec
+const revokedTokens = new Map();
 
 function pruneRevokedTokens() {
   const nowSec = Math.floor(Date.now() / 1000);
@@ -152,44 +298,42 @@ export function revokeSessionToken(token) {
 }
 
 export function authenticateUser(email, password, mfaCode = '') {
-  const found = SYSTEM_USERS.find(
-    (u) => u.email.toLowerCase() === String(email || '').trim().toLowerCase()
-  );
-  if (!found || !verifyPasswordScrypt(password, found.passwordHash)) return null;
+  ensureDefaultUsers();
+  const row = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(String(email || '').trim().toLowerCase());
+  if (!row || !verifyPasswordScrypt(password, row.password_hash)) return null;
+  if (!row.active) {
+    return { disabled: true, error: 'This municipal official account has been deactivated by the Administrator.' };
+  }
 
-  if (found.mfaRequired) {
+  if (row.mfa_required) {
     const expectedMfa = process.env.CFO_MFA_PIN || '202604';
     if (String(mfaCode || '').trim() !== expectedMfa) {
-      return { mfaRequired: true, error: '6-digit MFMA Hardware/App MFA code required for CFO Signatory.' };
+      return { mfaRequired: true, error: '6-digit MFMA Hardware/App MFA code required for this signatory.' };
     }
   }
 
-  const { passwordHash: _ph, ...safeUser } = found;
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(new Date().toISOString(), row.id);
+  const safeUser = rowToSafeUser(db.prepare('SELECT * FROM users WHERE id = ?').get(row.id));
   return { user: safeUser, token: signSessionToken(safeUser) };
 }
 
 export function updateUserPassword(email, currentPassword, newPassword) {
-  const found = SYSTEM_USERS.find(
-    (u) => u.email.toLowerCase() === String(email || '').trim().toLowerCase()
-  );
-  if (!found || !verifyPasswordScrypt(currentPassword, found.passwordHash)) {
+  ensureDefaultUsers();
+  const row = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(String(email || '').trim().toLowerCase());
+  if (!row || !verifyPasswordScrypt(currentPassword, row.password_hash)) {
     return { ok: false, error: 'Current password is incorrect.' };
   }
   if (!newPassword || String(newPassword).length < 10) {
     return { ok: false, error: 'New municipal password must be at least 10 characters.' };
   }
-  found.passwordHash = hashPasswordScrypt(newPassword);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPasswordScrypt(newPassword), row.id);
   return { ok: true };
 }
 
-/**
- * Deterministic 6-digit foreman PIN per crew (overridable via CREW_FIELD_PIN env var)
- * so contractors must authenticate before submitting GPS proof for their assigned work orders.
- */
 export function getExpectedCrewPin(crewId) {
   if (process.env.CREW_FIELD_PIN) return String(process.env.CREW_FIELD_PIN).trim();
   const digest = crypto.createHash('sha256').update(`batho-pele-pin:${crewId}`).digest();
-  const num = digest.readUInt32BE(0) % 900000 + 100000;
+  const num = (digest.readUInt32BE(0) % 900000) + 100000;
   return String(num);
 }
 
@@ -225,22 +369,18 @@ export function attachAuthUser(req, _res, next) {
     req.user = { ...decoded, authMode: 'SIGNED_JWT' };
     req.rawToken = bearer;
   } else if (isProductionLockout()) {
-    // Production Lockout Mode: NEVER allow X-Demo-Role fallback! Require verified JWT.
     req.user = null;
   } else {
-    // Allow header role override in local demo mode ONLY if no JWT provided
+    ensureDefaultUsers();
     const roleHint = req.headers['x-demo-role'];
-    const fallback = SYSTEM_USERS.find((u) => u.role === roleHint) || SYSTEM_USERS[0];
-    const { passwordHash: _p, ...safe } = fallback;
-    req.user = { ...safe, authMode: 'DEMO_SESSION' };
+    const row =
+      db.prepare('SELECT * FROM users WHERE role = ? AND active = 1 LIMIT 1').get(roleHint || 'CFO_GATEKEEPER') ||
+      db.prepare('SELECT * FROM users WHERE active = 1 LIMIT 1').get();
+    req.user = row ? { ...rowToSafeUser(row), authMode: 'DEMO_SESSION' } : null;
   }
   next();
 }
 
-/**
- * Enforces an authenticated municipal/SOE session on internal endpoints when
- * Production Lockout Mode is active (returns HTTP 401 to unauthenticated callers).
- */
 export function requireAuth(req, res, next) {
   if (!req.user) {
     return res.status(401).json({
@@ -277,7 +417,7 @@ export function getSsoStatus() {
     provider: 'Microsoft Entra ID / SITA gov.za OIDC',
     configured,
     production_lockout: isProductionLockout(),
-    password_hashing: 'scrypt (salted 64-byte derived keys)',
+    password_hashing: 'scrypt (salted 64-byte DB-backed users)',
     token_revocation: true,
     mode: configured ? 'LIVE_OIDC_SSO' : isProductionLockout() ? 'STRICT_JWT_LOCKOUT' : 'LOCAL_JWT_RBAC',
     tenant: process.env.ENTRA_TENANT_ID || 'Not configured (using signed HS256 JWT)',

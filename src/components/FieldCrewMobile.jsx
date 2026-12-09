@@ -66,7 +66,7 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
   const [materials, setMaterials] = useState('1.8 tons hot-mix asphalt, bitumen tack coat, roller compaction');
   const [claimedCost, setClaimedCost] = useState('');
   const [boqQty, setBoqQty] = useState({});
-  const [showBoqCalc, setShowBoqCalc] = useState(true);
+  const [showBoqCalc, setShowBoqCalc] = useState(false);
   const sigCanvasRef = useRef(null);
   const sigDrawingRef = useRef(false);
   const [hasSignature, setHasSignature] = useState(false);

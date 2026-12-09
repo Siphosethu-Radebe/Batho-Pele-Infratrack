@@ -41,6 +41,7 @@ export default function VerificationModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successBanner, setSuccessBanner] = useState('');
+  const [showForensics, setShowForensics] = useState(false);
 
   useEffect(() => {
     if (!workOrderId) return;
@@ -357,27 +358,74 @@ export default function VerificationModal({
                 />
               )}
 
-              {/* AI Visual Fraud & Perceptual Photo Auditor (Live Canvas Pixel-Diff + 64-Bit pHash) */}
-              {(wo.before_photo_url || wo.after_photo_url) && (
-                <VisualForensicPanel
-                  workOrderId={wo.id}
-                  beforeUrl={wo.before_photo_url}
-                  afterUrl={wo.after_photo_url}
-                  initialAudit={data?.visual_audit || null}
-                  onAuditUpdated={(nextAudit) =>
-                    setData((prev) => (prev ? { ...prev, visual_audit: nextAudit } : prev))
-                  }
-                />
-              )}
+              {/* Simple 3-Check Summary Strip (Instant Understanding in 2 Seconds) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className={`p-3 rounded-[3px] border ${wo.before_distance_m > 20 || wo.after_distance_m > 20 ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-white border-[#DCE3EC]'}`}>
+                  <div className="text-[10px] font-bold uppercase text-[#64748B]">1. On-Site GPS (≤ 20m)</div>
+                  <div className={`font-bold mt-0.5 ${wo.before_distance_m > 20 || wo.after_distance_m > 20 ? 'text-[#C81E1E]' : 'text-emerald-700'}`}>
+                    {wo.after_photo_url
+                      ? wo.before_distance_m > 20 || wo.after_distance_m > 20
+                        ? `FAILED (${wo.after_distance_m}m away)`
+                        : `PASSED (${wo.before_distance_m ?? 0}m / ${wo.after_distance_m ?? 0}m) ✓`
+                      : 'Waiting for After photo'}
+                  </div>
+                </div>
+                <div className={`p-3 rounded-[3px] border ${data?.visual_audit?.verdict === 'VISUAL_FRAUD_DETECTED' ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-white border-[#DCE3EC]'}`}>
+                  <div className="text-[10px] font-bold uppercase text-[#64748B]">2. AI Photo Check</div>
+                  <div className={`font-bold mt-0.5 ${data?.visual_audit?.verdict === 'VISUAL_FRAUD_DETECTED' ? 'text-[#C81E1E]' : 'text-emerald-700'}`}>
+                    {data?.visual_audit?.verdict === 'VISUAL_FRAUD_DETECTED'
+                      ? 'FAILED — Suspicious / Recycled Photo ✕'
+                      : data?.visual_audit?.verdict === 'VERIFIED_REPAIR_CONFIRMED'
+                      ? `PASSED — Repair Confirmed (${data.visual_audit.visual_confidence_score}%) ✓`
+                      : 'Pending completion photo'}
+                  </div>
+                </div>
+                <div className={`p-3 rounded-[3px] border ${wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-white border-[#DCE3EC]'}`}>
+                  <div className="text-[10px] font-bold uppercase text-[#64748B]">3. Tax &amp; Time On-Site</div>
+                  <div className={`font-bold mt-0.5 ${wo.crew_csd_tax_status === 'NON_COMPLIANT' ? 'text-[#C81E1E]' : 'text-[#003A70]'}`}>
+                    {wo.crew_csd_tax_status === 'NON_COMPLIANT'
+                      ? 'Tax Non-Compliant ✕'
+                      : `Tax OK ✓ • ${wo.repair_duration_min !== null ? `${wo.repair_duration_min} mins` : 'In progress'}`}
+                  </div>
+                </div>
+              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {renderPhotoCard(
-                  'BEFORE', wo.before_photo_url, wo.before_lat, wo.before_lng,
-                  wo.before_captured_at, wo.before_distance_m, wo.before_hash, wo.before_capture_source
-                )}
-                {renderPhotoCard(
-                  'AFTER', wo.after_photo_url, wo.after_lat, wo.after_lng,
-                  wo.after_captured_at, wo.after_distance_m, wo.after_hash, wo.after_capture_source
+              {/* Expandable Technical & AI Forensics Drawer (keeps main review screen uncluttered) */}
+              <div className="bg-white border border-[#DCE3EC] rounded-[3px] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowForensics((v) => !v)}
+                  className="w-full px-4 py-2.5 bg-[#F8FAFC] hover:bg-[#EDF4FA] text-left text-xs font-bold text-[#003A70] flex items-center justify-between cursor-pointer"
+                >
+                  <span>
+                    {showForensics ? 'Hide' : 'Show'} Technical Details (AI Pixel-Diff Heatmap, Gemini Civil Check &amp; Photo Metadata)
+                  </span>
+                  <span className="font-mono text-[11px]">{showForensics ? '▲' : '▼'}</span>
+                </button>
+                {showForensics && (
+                  <div className="p-4 space-y-4 border-t border-[#DCE3EC]">
+                    {(wo.before_photo_url || wo.after_photo_url) && (
+                      <VisualForensicPanel
+                        workOrderId={wo.id}
+                        beforeUrl={wo.before_photo_url}
+                        afterUrl={wo.after_photo_url}
+                        initialAudit={data?.visual_audit || null}
+                        onAuditUpdated={(nextAudit) =>
+                          setData((prev) => (prev ? { ...prev, visual_audit: nextAudit } : prev))
+                        }
+                      />
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {renderPhotoCard(
+                        'BEFORE', wo.before_photo_url, wo.before_lat, wo.before_lng,
+                        wo.before_captured_at, wo.before_distance_m, wo.before_hash, wo.before_capture_source
+                      )}
+                      {renderPhotoCard(
+                        'AFTER', wo.after_photo_url, wo.after_lat, wo.after_lng,
+                        wo.after_captured_at, wo.after_distance_m, wo.after_hash, wo.after_capture_source
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
 
@@ -459,14 +507,24 @@ export default function VerificationModal({
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mb-3">
-                      Approving this proof automatically issues a cryptographically sealed <b>MFMA Completion Certificate</b> for Finance payout release and dispatches a shareable <b>Before & After WhatsApp Card</b> to {wo.councillor_name}.
+                      Two-Stage MFMA Sec. 65 Control: <b>Stage 1 (PMU Technical Sign-Off)</b> verifies 20m GPS, AI Vision &amp; BoQ; <b>Stage 2 (CFO Final Release)</b> issues the sealed MFMA Completion Certificate (90% Net EFT / 10% Retention) and dispatches a Before &amp; After WhatsApp Card to {wo.councillor_name}.
                     </p>
+                    {wo.pmu_signed_by && (
+                      <div className="mb-2.5 p-2 bg-[#EDF4FA] border border-[#C8DDF0] text-[11px] text-[#003A70] font-semibold">
+                        ✓ Stage 1 PMU Technical Sign-Off completed by <b>{wo.pmu_signed_by}</b> ({formatDateTime(wo.pmu_signed_at)})
+                      </div>
+                    )}
+                    {wo.contractor_appeal_note && (
+                      <div className="mb-2.5 p-2 bg-amber-50 border border-amber-300 text-[11px] text-amber-950 font-semibold">
+                        Contractor Appeal / Remediation Note: &quot;{wo.contractor_appeal_note}&quot;
+                      </div>
+                    )}
                     <textarea
                       rows={2}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Record PMU verification remarks or fraud escalation reason..."
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      placeholder="Record PMU technical remarks, CFO release note, or fraud escalation reason..."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0066B3]"
                     />
                   </div>
 
@@ -476,7 +534,19 @@ export default function VerificationModal({
                     </div>
                   )}
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {wo.status !== 'VERIFIED' && !wo.pmu_signed_by && (
+                      <button
+                        type="button"
+                        disabled={submitting || !wo.after_photo_url || (activeRole && !activeRole.canApprovePayment)}
+                        onClick={() => handleDecision('TECH_SIGN_OFF')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[2px] bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        Stage 1: PMU Technical Sign-Off
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       disabled={submitting || !wo.after_photo_url || (activeRole && !activeRole.canApprovePayment)}
@@ -484,7 +554,7 @@ export default function VerificationModal({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-45 text-white text-xs font-bold cursor-pointer transition"
                     >
                       <Award className="w-4 h-4" />
-                      Approve, Issue Certificate (90% Net) & WhatsApp
+                      Stage 2: Issue Certificate (90% Net) &amp; WhatsApp
                     </button>
 
                     <button
