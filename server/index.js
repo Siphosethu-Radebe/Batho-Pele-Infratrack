@@ -11,6 +11,8 @@ import {
   sha256Hex,
   GEOFENCE_RADIUS_METERS,
   getMinRepairMinutes,
+  verifyCertificateIntegrity,
+  selectOptimalCrew,
 } from './verification.js';
 import { saveUploadedBase64Photo, generateEvidenceSvg } from './photoGen.js';
 import {
@@ -66,6 +68,56 @@ function maskPhonePopia(phone = '') {
   if (clean.length < 7) return '***';
   return `${clean.slice(0, 5)} *** ${clean.slice(-4)}`;
 }
+
+// =========================================================================
+// REAL-TIME SERVER-SENT EVENTS (SSE) LIVE STREAM FOR MULTI-PORTAL SYNC
+// =========================================================================
+const sseClients = new Set();
+
+function broadcastLiveEvent(type, payload = {}) {
+  const frame = `event: ${type}\ndata: ${JSON.stringify({ type, timestamp: new Date().toISOString(), ...payload })}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(frame);
+    } catch {
+      sseClients.delete(res);
+    }
+  }
+}
+
+function nextWorkOrderSeq() {
+  const rows = db.prepare('SELECT id FROM work_orders').all();
+  let maxNum = 1000;
+  for (const r of rows) {
+    const m = String(r.id || '').match(/(\d+)$/);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return maxNum + 1;
+}
+
+app.get('/api/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  res.write(`event: CONNECTED\ndata: ${JSON.stringify({ status: 'live', clients: sseClients.size + 1 })}\n\n`);
+  sseClients.add(res);
+  const keepAlive = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(keepAlive);
+      sseClients.delete(res);
+    }
+  }, 25000);
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    sseClients.delete(res);
+  });
+});
 
 function enrichWorkOrder(row) {
   if (!row) return null;
@@ -274,7 +326,7 @@ app.post('/api/webhooks/whatsapp', (req, res) => {
   // Inbound fault report via WhatsApp
   const ward = db.prepare('SELECT * FROM wards WHERE ward_number = ?').get(parsed.wardNumber)
     || db.prepare('SELECT * FROM wards LIMIT 1').get();
-  const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
+  const seq = nextWorkOrderSeq();
   const id = `WO-2026-${seq}`;
   const caseNumber = formatCaseNumber(ward.ward_number, seq);
 
@@ -397,6 +449,14 @@ app.get('/api/dashboard/summary', (_req, res) => {
       held_pending_zar: heldPendingZar,
       certificates_issued_count: certs.length,
       whatsapp_cards_sent_count: waLogs.length,
+      sla_breached_count: orders.filter((o) => o.sla_breached && o.status !== 'VERIFIED').length,
+      total_annual_budget_zar: wards.reduce((s, w) => s + (w.annual_maintenance_budget_zar || 0), 0),
+      retention_held_active_zar: certs
+        .filter((c) => (c.retention_status || 'HELD_DEFECTS_PERIOD') === 'HELD_DEFECTS_PERIOD')
+        .reduce((s, c) => s + (c.retention_held_zar || 0), 0),
+      retention_released_zar: certs
+        .filter((c) => c.retention_status === 'RELEASED_PAID')
+        .reduce((s, c) => s + (c.retention_held_zar || 0), 0),
     },
     by_category: byCategory,
     wards: wardStats,
@@ -557,6 +617,44 @@ app.get('/api/public/track/:ref', (req, res) => {
   res.json({ case_record: toPublicItem(match) });
 });
 
+// Public Cryptographic Certificate Verifier (for AGSA Auditors, Finance, Councillors & Citizens)
+app.get('/api/public/verify-certificate/:certNumber', (req, res) => {
+  const ref = String(req.params.certNumber || '').trim().toUpperCase();
+  const cert = db.prepare(`
+    SELECT
+      cert.*,
+      wo.case_number,
+      wo.title,
+      wo.category,
+      wo.ward_number,
+      wo.suburb,
+      wo.street_address,
+      wo.before_photo_url,
+      wo.after_photo_url,
+      wo.status AS work_order_status,
+      wo.resident_confirmations,
+      wo.resident_disputes,
+      wo.resident_qa_status
+    FROM certificates cert
+    JOIN work_orders wo ON wo.id = cert.work_order_id
+    WHERE UPPER(cert.cert_number) = ? OR UPPER(cert.work_order_id) = ?
+  `).get(ref, ref);
+
+  if (!cert) {
+    return res.status(404).json({
+      verified: false,
+      error: `Certificate "${req.params.certNumber}" does not exist in the Batho Pele MFMA register. Treat any printed copy as UNVERIFIED / POTENTIALLY FORGED.`,
+    });
+  }
+
+  const integrity = verifyCertificateIntegrity(cert);
+  res.json({
+    verified: integrity.valid,
+    integrity,
+    certificate: cert,
+  });
+});
+
 // Resident Zero-Download Fault Report with Automatic 50m Geo-Deduplication Merge + Optional Citizen Photo
 app.post('/api/public/report', (req, res) => {
   const {
@@ -649,7 +747,7 @@ app.post('/api/public/report', (req, res) => {
   }
 
   // No nearby duplicate -> create new prioritized Work Order with official Case Number
-  const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
+  const seq = nextWorkOrderSeq();
   const id = `WO-2026-${seq}`;
   const caseNumber = formatCaseNumber(ward.ward_number, seq);
 
@@ -718,6 +816,11 @@ app.post('/api/public/report', (req, res) => {
   });
 
   const created = getAllEnrichedWorkOrders().find((o) => o.id === id);
+  broadcastLiveEvent('RESIDENT_FAULT_LOGGED', {
+    work_order_id: id,
+    case_number: caseNumber,
+    summary: `New ${category} reported in Ward ${ward_number} (${caseNumber})`,
+  });
   res.status(201).json({
     merged: false,
     case_number: caseNumber,
@@ -814,6 +917,13 @@ app.post('/api/public/work-orders/:id/verify-resident', (req, res) => {
   }
 
   const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  broadcastLiveEvent(normalized === 'CONFIRM_FIXED' ? 'RESIDENT_CONFIRMED' : 'RESIDENT_DISPUTE', {
+    work_order_id: wo.id,
+    summary:
+      normalized === 'CONFIRM_FIXED'
+        ? `Resident confirmed repair quality on ${wo.id}`
+        : `PAYOUT HOLD: Resident disputed repair quality on ${wo.id}`,
+  });
   res.json({ work_order: updated });
 });
 
@@ -848,7 +958,7 @@ app.post('/api/work-orders', requirePermission('canDispatch'), (req, res) => {
   const finalLat = Number.isFinite(Number(lat)) ? Number(lat) : ward.lat + (Math.random() - 0.5) * 0.004;
   const finalLng = Number.isFinite(Number(lng)) ? Number(lng) : ward.lng + (Math.random() - 0.5) * 0.004;
 
-  const seq = db.prepare('SELECT COUNT(*) as c FROM work_orders').get().c + 1001;
+  const seq = nextWorkOrderSeq();
   const id = `WO-2026-${seq}`;
   const caseNumber = formatCaseNumber(ward.ward_number, seq);
   const now = new Date().toISOString();
@@ -900,6 +1010,11 @@ app.post('/api/work-orders', requirePermission('canDispatch'), (req, res) => {
   });
 
   const created = getAllEnrichedWorkOrders().find((o) => o.id === id);
+  broadcastLiveEvent('WORK_ORDER_CREATED', {
+    work_order_id: id,
+    case_number: caseNumber,
+    summary: `New ${category} job ${id} logged for Ward ${ward_number}`,
+  });
   res.status(201).json({ work_order: created });
 });
 
@@ -913,6 +1028,11 @@ app.patch('/api/work-orders/:id/dispatch', requirePermission('canDispatch'), (re
   if (crew.status === 'SUSPENDED') {
     return res.status(400).json({ error: `Cannot dispatch suspended contractor ${crew.name} (under SIU/MFMA hold).` });
   }
+  if (crew.csd_tax_status === 'NON_COMPLIANT') {
+    return res.status(400).json({
+      error: `MFMA SCM Reg. 43 Lock: ${crew.name} (${crew.csd_number}) is SARS / CSD Tax NON-COMPLIANT and cannot be dispatched.`,
+    });
+  }
 
   const now = new Date().toISOString();
   const nextStatus = wo.status === 'REPORTED' ? 'DISPATCHED' : wo.status;
@@ -923,15 +1043,54 @@ app.patch('/api/work-orders/:id/dispatch', requirePermission('canDispatch'), (re
   logAudit({
     workOrderId: wo.id,
     crewId: crew.id,
-    actor: 'District PMU Dispatch',
-    actorRole: 'Operations Officer',
+    actor: req.user?.name || 'District PMU Dispatch',
+    actorRole: req.user?.title || 'Operations Officer',
     action: 'CONTRACTOR_DISPATCHED',
     severity: 'INFO',
     details: `Dispatched ${crew.name} (CSD ${crew.csd_number}) to ${wo.street_address}, Ward ${wo.ward_number}.`,
   });
 
   const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  broadcastLiveEvent('CONTRACTOR_DISPATCHED', {
+    work_order_id: wo.id,
+    summary: `Dispatched ${crew.name} to ${wo.id} (Ward ${wo.ward_number})`,
+  });
   res.json({ work_order: updated });
+});
+
+// Smart Geo-Routing Auto-Dispatch (nearest CSD Tax-Compliant, highest-trust specialist crew)
+app.post('/api/work-orders/:id/auto-dispatch', requirePermission('canDispatch'), (req, res) => {
+  const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const crews = db.prepare('SELECT * FROM crews').all();
+  const best = selectOptimalCrew(crews, wo);
+  if (!best) {
+    return res.status(400).json({ error: 'No active SARS Tax-Compliant contractors available for auto-dispatch.' });
+  }
+
+  const now = new Date().toISOString();
+  const nextStatus = wo.status === 'REPORTED' ? 'DISPATCHED' : wo.status;
+  db.prepare('UPDATE work_orders SET assigned_crew_id = ?, status = ?, dispatched_at = COALESCE(dispatched_at, ?) WHERE id = ?')
+    .run(best.crew.id, nextStatus, now, wo.id);
+  db.prepare('UPDATE crews SET status = ?, last_ping_at = ? WHERE id = ?').run('EN_ROUTE', now, best.crew.id);
+
+  logAudit({
+    workOrderId: wo.id,
+    crewId: best.crew.id,
+    actor: req.user?.name || 'Auto-Dispatch Engine',
+    actorRole: req.user?.title || 'Geo-Routing Dispatch',
+    action: 'SMART_AUTO_DISPATCHED',
+    severity: 'SUCCESS',
+    details: `Geo-routed ${best.crew.name} (${best.distance_km}km away, Trust ${best.crew.trust_score}/100, CSD ${best.crew.csd_number} Compliant, Score ${best.dispatch_score}) to ${wo.id}.`,
+  });
+
+  const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  broadcastLiveEvent('SMART_AUTO_DISPATCHED', {
+    work_order_id: wo.id,
+    summary: `Auto-dispatched ${best.crew.name} (${best.distance_km}km) to ${wo.id}`,
+  });
+  res.json({ work_order: updated, recommendation: best });
 });
 
 // Strict Field Contractor Submission: Live Camera Only + 20m Geofence + Min Repair Window
@@ -1095,6 +1254,12 @@ app.post('/api/work-orders/:id/evidence', (req, res) => {
   });
 
   const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  broadcastLiveEvent(evaluation.autoFlagFraud ? 'FRAUD_BLOCKED' : 'EVIDENCE_SUBMITTED', {
+    work_order_id: wo.id,
+    summary: evaluation.autoFlagFraud
+      ? `FRAUD BLOCKED on ${wo.id}: ${evaluation.flags[0]?.title || 'Violation detected'}`
+      : `${normalizedStage} live-cam proof verified on ${wo.id} (${distanceMeters}m)`,
+  });
   res.json({ work_order: updated, evaluation });
 });
 
@@ -1227,7 +1392,170 @@ app.post('/api/work-orders/:id/verify', requirePermission('canApprovePayment'), 
   });
 
   const updated = getAllEnrichedWorkOrders().find((o) => o.id === wo.id);
+  broadcastLiveEvent(action === 'APPROVE' ? 'CERTIFICATE_ISSUED' : 'WORK_ORDER_DECISION', {
+    work_order_id: wo.id,
+    summary:
+      action === 'APPROVE'
+        ? `Issued ${certNumber} & notified ${wo.councillor_name} via WhatsApp`
+        : `${action} recorded on ${wo.id}`,
+  });
   res.json({ work_order: updated, certificate: issuedCertificate, whatsapp_notification: whatsappNotification });
+});
+
+// 10% Defects Liability Retention Release / Forfeit Gate (MFMA Sec. 65)
+app.post('/api/certificates/:certNumber/retention', requirePermission('canApprovePayment'), (req, res) => {
+  const { action, notes = '' } = req.body || {};
+  const normalized = String(action || '').toUpperCase();
+  if (!['RELEASE', 'FORFEIT'].includes(normalized)) {
+    return res.status(400).json({ error: 'action must be RELEASE or FORFEIT' });
+  }
+
+  const cert = db.prepare('SELECT * FROM certificates WHERE cert_number = ?').get(req.params.certNumber);
+  if (!cert) return res.status(404).json({ error: 'Certificate not found' });
+
+  const wo = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(cert.work_order_id);
+  if (normalized === 'RELEASE' && wo && (wo.resident_disputes || 0) > 0) {
+    return res.status(400).json({
+      error: `Cannot release 10% retention on ${cert.cert_number}: ${wo.resident_disputes} unresolved resident quality dispute(s) on ${wo.id}.`,
+    });
+  }
+
+  const now = new Date().toISOString();
+  const nextStatus = normalized === 'RELEASE' ? 'RELEASED_PAID' : 'FORFEITED_DEFECT';
+  db.prepare(`
+    UPDATE certificates
+    SET retention_status = ?, retention_released_at = ?, retention_notes = ?
+    WHERE cert_number = ?
+  `).run(
+    nextStatus,
+    now,
+    notes.trim() ||
+      (normalized === 'RELEASE'
+        ? 'Defects liability inspection passed — 10% retention authorised for final EFT.'
+        : 'Repair failed defects inspection — 10% retention forfeited to municipal remediation fund.'),
+    cert.cert_number
+  );
+
+  if (normalized === 'FORFEIT' && wo?.assigned_crew_id) {
+    db.prepare('UPDATE crews SET trust_score = MAX(5, trust_score - 15) WHERE id = ?').run(wo.assigned_crew_id);
+  }
+
+  logAudit({
+    workOrderId: cert.work_order_id,
+    crewId: wo?.assigned_crew_id || null,
+    actor: req.user?.name || 'CFO / MFMA Payment Gatekeeper',
+    actorRole: req.user?.title || 'Finance Gatekeeper',
+    action: normalized === 'RELEASE' ? 'RETENTION_10PCT_RELEASED' : 'RETENTION_10PCT_FORFEITED',
+    severity: normalized === 'RELEASE' ? 'SUCCESS' : 'CRITICAL',
+    details: `${cert.cert_number}: R${(cert.retention_held_zar || 0).toLocaleString()} retention ${nextStatus}. ${notes}`.trim(),
+  });
+
+  const updatedCert = db.prepare('SELECT * FROM certificates WHERE cert_number = ?').get(cert.cert_number);
+  broadcastLiveEvent('RETENTION_UPDATED', {
+    cert_number: cert.cert_number,
+    summary: `10% Retention ${normalized === 'RELEASE' ? 'Released' : 'Forfeited'} on ${cert.cert_number}`,
+  });
+  res.json({ certificate: updatedCert });
+});
+
+// SIU / AGSA Forensic Investigation Dossier Endpoint (MFMA Section 32 Irregular Expenditure Pack)
+app.get('/api/work-orders/:id/forensic-dossier', (req, res) => {
+  const wo = getAllEnrichedWorkOrders().find((o) => o.id === req.params.id);
+  if (!wo) return res.status(404).json({ error: 'Work order not found' });
+
+  const logs = db
+    .prepare('SELECT * FROM audit_logs WHERE work_order_id = ? ORDER BY created_at ASC')
+    .all(wo.id);
+  const feedback = db
+    .prepare('SELECT * FROM resident_feedback WHERE work_order_id = ? ORDER BY created_at DESC')
+    .all(wo.id)
+    .map((f) => ({ ...f, resident_phone: maskPhonePopia(f.resident_phone) }));
+  const crew = wo.assigned_crew_id
+    ? db.prepare('SELECT * FROM crews WHERE id = ?').get(wo.assigned_crew_id)
+    : null;
+
+  const dossierRef = `SIU-AGSA-${wo.id.replace('WO-', '')}`;
+  const dossierDigest = sha256Hex(
+    JSON.stringify({
+      dossierRef,
+      id: wo.id,
+      before_hash: wo.before_hash,
+      after_hash: wo.after_hash,
+      flags: wo.fraud_flags,
+      claimed_cost_zar: wo.claimed_cost_zar,
+    })
+  );
+
+  res.json({
+    dossier: {
+      dossier_ref: dossierRef,
+      generated_at: new Date().toISOString(),
+      mfma_section: 'MFMA Act 56 of 2003 — Section 32 (Unauthorised, Irregular or Fruitless & Wasteful Expenditure)',
+      dossier_sha256: dossierDigest,
+      irregular_amount_prevented_zar: wo.claimed_cost_zar || wo.estimated_cost_zar || 0,
+      work_order: wo,
+      contractor: crew,
+      audit_trail: logs,
+      resident_witness_statements: feedback,
+    },
+  });
+});
+
+// Contractor Suspend / Reinstate Control (CFO / PMU MFMA Gatekeeper)
+app.patch('/api/crews/:id/status', requirePermission('canApprovePayment'), (req, res) => {
+  const { status, reason = '' } = req.body || {};
+  const nextStatus = String(status || '').toUpperCase();
+  if (!['IDLE', 'SUSPENDED'].includes(nextStatus)) {
+    return res.status(400).json({ error: 'status must be IDLE (reinstated) or SUSPENDED' });
+  }
+  const crew = db.prepare('SELECT * FROM crews WHERE id = ?').get(req.params.id);
+  if (!crew) return res.status(404).json({ error: 'Contractor not found' });
+
+  db.prepare('UPDATE crews SET status = ? WHERE id = ?').run(nextStatus, crew.id);
+  logAudit({
+    crewId: crew.id,
+    actor: req.user?.name || 'CFO / PMU Gatekeeper',
+    actorRole: req.user?.title || 'MFMA Signatory',
+    action: nextStatus === 'SUSPENDED' ? 'CONTRACTOR_SUSPENDED_SIU_HOLD' : 'CONTRACTOR_REINSTATED',
+    severity: nextStatus === 'SUSPENDED' ? 'CRITICAL' : 'SUCCESS',
+    details: `${crew.name} (${crew.csd_number}) set to ${nextStatus}. ${reason || 'Administrative compliance decision.'}`,
+  });
+
+  const updated = db.prepare('SELECT * FROM crews WHERE id = ?').get(crew.id);
+  broadcastLiveEvent('CONTRACTOR_STATUS_CHANGED', {
+    crew_id: crew.id,
+    summary: `${crew.name} ${nextStatus === 'SUSPENDED' ? 'SUSPENDED' : 'REINSTATED'}`,
+  });
+  res.json({ crew: updated });
+});
+
+// Dedicated SIU Irregular Expenditure & Blocked Ghost-Billing Register CSV
+app.get('/api/reports/fraud-export', (_req, res) => {
+  const flagged = getAllEnrichedWorkOrders().filter(
+    (o) => o.status === 'FLAGGED_FRAUD' || o.invoice_status === 'BLOCKED_AUDIT' || (o.fraud_flags && o.fraud_flags.length > 0)
+  );
+  const headers = [
+    'DossierRef', 'WorkOrderID', 'CaseNumber', 'ClientEntity', 'Ward', 'StreetAddress',
+    'ContractorName', 'CSDNumber', 'CSDTaxStatus', 'InvoiceNumber', 'BlockedAmountZAR',
+    'BeforeGPSMeters', 'AfterGPSMeters', 'RepairDurationMin', 'VerificationScore', 'ViolationCodes', 'ViolationSummary',
+  ];
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [headers.join(',')];
+  for (const o of flagged) {
+    lines.push(
+      [
+        `SIU-AGSA-${o.id.replace('WO-', '')}`, o.id, o.case_number, o.client_entity, o.ward_number, o.street_address,
+        o.crew_name || 'Unassigned', o.crew_csd_number || '', o.crew_csd_tax_status || '',
+        o.invoice_number || '', o.claimed_cost_zar || o.estimated_cost_zar,
+        o.before_distance_m ?? '', o.after_distance_m ?? '', o.repair_duration_min ?? '',
+        o.verification_score, o.fraud_flags.map((f) => f.code).join('|'),
+        o.fraud_flags.map((f) => f.title).join('; '),
+      ].map(esc).join(',')
+    );
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="siu-agsa-blocked-ghost-billing-register.csv"');
+  res.send(lines.join('\n'));
 });
 
 // Completion Certificates & Finance Batch Payout Gate

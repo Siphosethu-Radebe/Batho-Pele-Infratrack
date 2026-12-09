@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import {
   GEOFENCE_RADIUS_METERS,
   haversineMeters,
   evaluateWorkOrderFraud,
   getMinRepairMinutes,
+  verifyCertificateIntegrity,
+  selectOptimalCrew,
 } from '../verification.js';
 import {
   authenticateUser,
@@ -132,4 +135,104 @@ test('National Treasury CSD adapter distinguishes tax-compliant vs restricted de
   assert.equal(good.restrictedSupplier, false);
   assert.equal(bad.taxComplianceStatus, 'NON_COMPLIANT');
   assert.equal(bad.restrictedSupplier, true);
+});
+
+test('Cryptographic MFMA Certificate Verifier detects authentic vs tampered or tax-noncompliant seals', () => {
+  const baseCert = {
+    cert_number: 'CERT-MFMA-2026-0999',
+    work_order_id: 'WO-2026-1001',
+    before_hash: 'sha_before_abc',
+    after_hash: 'sha_after_xyz',
+    verified_amount_zar: 20000,
+    net_payable_zar: 18000,
+    csd_tax_status: 'COMPLIANT',
+  };
+  const expectedSeal = crypto
+    .createHash('sha256')
+    .update(`${baseCert.cert_number}|${baseCert.work_order_id}|${baseCert.before_hash}|${baseCert.after_hash}|${baseCert.net_payable_zar}`)
+    .digest('hex');
+
+  const valid = verifyCertificateIntegrity({ ...baseCert, certificate_sha256: expectedSeal });
+  assert.equal(valid.valid, true);
+  assert.equal(valid.seal_matches, true);
+  assert.equal(valid.tax_compliant, true);
+
+  // Tampering with payout amount breaks the SHA-256 seal
+  const tampered = verifyCertificateIntegrity({
+    ...baseCert,
+    net_payable_zar: 99000,
+    certificate_sha256: expectedSeal,
+  });
+  assert.equal(tampered.valid, false);
+  assert.equal(tampered.seal_matches, false);
+
+  // Non-compliant SARS/CSD tax status fails verification even with valid hash
+  const badTax = verifyCertificateIntegrity({
+    ...baseCert,
+    csd_tax_status: 'NON_COMPLIANT',
+    certificate_sha256: expectedSeal,
+  });
+  assert.equal(badTax.valid, false);
+  assert.equal(badTax.tax_compliant, false);
+});
+
+test('Smart Geo-Routing Auto-Dispatcher excludes suspended & tax-noncompliant contractors and picks nearest specialist', () => {
+  const wo = {
+    id: 'WO-2026-3001',
+    category: 'WATER_LEAK',
+    lat: -26.685,
+    lng: 27.862,
+  };
+  const crews = [
+    {
+      id: 'crew-bad-tax',
+      name: 'Defaulter Plumbing',
+      department: 'Bulk Water Subcontractor',
+      specialty: 'WATER_LEAK',
+      status: 'IDLE',
+      csd_tax_status: 'NON_COMPLIANT',
+      trust_score: 95,
+      current_lat: -26.6851,
+      current_lng: 27.8621,
+    },
+    {
+      id: 'crew-suspended',
+      name: 'Suspended Water',
+      department: 'Bulk Water Subcontractor',
+      specialty: 'WATER_LEAK',
+      status: 'SUSPENDED',
+      csd_tax_status: 'COMPLIANT',
+      trust_score: 90,
+      current_lat: -26.6851,
+      current_lng: 27.8621,
+    },
+    {
+      id: 'crew-roads-near',
+      name: 'Near Asphalt Co',
+      department: 'SANRAL Roads Subcontractor',
+      specialty: 'POTHOLE',
+      status: 'IDLE',
+      csd_tax_status: 'COMPLIANT',
+      trust_score: 92,
+      current_lat: -26.686,
+      current_lng: 27.863,
+    },
+    {
+      id: 'crew-water-best',
+      name: 'Vaal Water Specialists',
+      department: 'Rand Water Subcontractor',
+      specialty: 'WATER_LEAK',
+      status: 'IDLE',
+      csd_tax_status: 'COMPLIANT',
+      trust_score: 96,
+      current_lat: -26.69,
+      current_lng: 27.868,
+    },
+  ];
+
+  const picked = selectOptimalCrew(crews, wo);
+  assert.ok(picked);
+  assert.equal(picked.crew.id, 'crew-water-best');
+  assert.equal(picked.dept_match, true);
+  assert.ok(picked.distance_km >= 0);
 });

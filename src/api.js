@@ -49,6 +49,21 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ crew_id: crewId }),
     }),
+  autoDispatchCrew: (id) =>
+    request(`/work-orders/${id}/auto-dispatch`, { method: 'POST' }),
+  getForensicDossier: (id) => request(`/work-orders/${id}/forensic-dossier`),
+  verifyPublicCertificate: (certNumber) =>
+    request(`/public/verify-certificate/${encodeURIComponent(String(certNumber || '').trim())}`),
+  updateRetentionStatus: (certNumber, payload) =>
+    request(`/certificates/${encodeURIComponent(certNumber)}/retention`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateCrewStatus: (crewId, payload) =>
+    request(`/crews/${encodeURIComponent(crewId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   submitEvidence: (id, payload) =>
     request(`/work-orders/${id}/evidence`, {
       method: 'POST',

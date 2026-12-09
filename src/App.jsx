@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   RefreshCw,
   RotateCcw,
@@ -6,11 +6,15 @@ import {
   UserCheck,
   ChevronRight,
   Search,
+  ShieldCheck,
+  Radio,
+  X,
 } from 'lucide-react';
 import { api, setAuthSession } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
 import FieldCrewMobile from './components/FieldCrewMobile.jsx';
 import ResidentPortal from './components/ResidentPortal.jsx';
+import CertificateVerifierModal from './components/CertificateVerifierModal.jsx';
 
 export const OFFICIAL_ROLES = [
   {
@@ -65,8 +69,32 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [verifierOpen, setVerifierOpen] = useState(false);
+  const [verifierQuery, setVerifierQuery] = useState('');
+  const [sseConnected, setSseConnected] = useState(false);
+  const [liveToast, setLiveToast] = useState(null);
+  const toastTimerRef = useRef(null);
+  const refreshDebounceRef = useRef(null);
 
   const activeRole = OFFICIAL_ROLES.find((r) => r.id === activeRoleId) || OFFICIAL_ROLES[0];
+
+  const openCertificateVerifier = useCallback((certNumber = '') => {
+    setVerifierQuery(certNumber || '');
+    setVerifierOpen(true);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const verifyParam = params.get('verify');
+      if (verifyParam) {
+        setVerifierQuery(verifyParam);
+        setVerifierOpen(true);
+      }
+    } catch {
+      // Ignore malformed URL params
+    }
+  }, []);
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${fontScale}%`;
@@ -118,6 +146,66 @@ export default function App() {
 
   useEffect(() => {
     loadAll(true);
+  }, [loadAll]);
+
+  // Real-time Server-Sent Events stream across PMU, Field App, and Resident Portal
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return undefined;
+    const es = new EventSource('/api/events');
+
+    es.onopen = () => setSseConnected(true);
+    es.onerror = () => setSseConnected(false);
+
+    const EVENT_LABELS = {
+      RESIDENT_FAULT_REPORTED: (p) => `New resident fault logged: ${p?.case_number || p?.work_order_id || 'Update'}`,
+      WORK_ORDER_CREATED: (p) => `Work order created: ${p?.work_order_id || ''}`,
+      CONTRACTOR_DISPATCHED: (p) => `Contractor dispatched to ${p?.work_order_id || 'job'} (${p?.crew_name || 'Crew'})`,
+      EVIDENCE_SUBMITTED: (p) =>
+        p?.fraud_detected
+          ? `Fraud Gate BLOCKED ${p?.work_order_id}: Ghost-billing violation detected`
+          : `Live GPS proof submitted for ${p?.work_order_id || 'work order'}`,
+      CERTIFICATE_ISSUED: (p) => `MFMA Certificate ${p?.cert_number || ''} issued & Councillor WhatsApp sent`,
+      FRAUD_ESCALATED_SIU: (p) => `SIU Escalation triggered on ${p?.work_order_id || 'claim'}`,
+      RETENTION_UPDATED: (p) => `10% Retention updated (${p?.retention_status || ''}) on ${p?.cert_number || ''}`,
+      RESIDENT_QA_VERDICT: (p) => `Resident Crowd-QA (${p?.verdict || ''}) recorded on ${p?.work_order_id || ''}`,
+      CREW_STATUS_UPDATED: (p) => `Contractor ${p?.crew_name || ''} status updated to ${p?.status || ''}`,
+    };
+
+    es.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (!msg || msg.type === 'CONNECTED') {
+          setSseConnected(true);
+          return;
+        }
+        const formatter = EVENT_LABELS[msg.type];
+        const summaryText =
+          msg.payload?.summary ||
+          (formatter ? formatter(msg.payload) : `Live registry update: ${msg.type}`);
+        const isAlert =
+          msg.type === 'FRAUD_ESCALATED_SIU' ||
+          msg.type === 'CONTRACTOR_STATUS_CHANGED' ||
+          (msg.type === 'EVIDENCE_SUBMITTED' && msg.payload?.fraud_detected) ||
+          (msg.type === 'RESIDENT_QA_VERDICT' && msg.payload?.verdict === 'DISPUTE_QUALITY');
+
+        setLiveToast({ text: summaryText, isAlert, at: new Date().toLocaleTimeString('en-ZA') });
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setLiveToast(null), 6500);
+
+        if (refreshDebounceRef.current) clearTimeout(refreshDebounceRef.current);
+        refreshDebounceRef.current = setTimeout(() => {
+          loadAll(false);
+        }, 350);
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+
+    return () => {
+      es.close();
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (refreshDebounceRef.current) clearTimeout(refreshDebounceRef.current);
+    };
   }, [loadAll]);
 
   const handleResetDemo = async () => {
@@ -187,6 +275,18 @@ export default function App() {
                 A+
               </button>
             </div>
+            <span className="text-[#3B628A] hidden md:inline">|</span>
+            <span
+              className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono font-bold ${
+                sseConnected
+                  ? 'bg-[#003A70] border-[#245C91] text-[#93C5FD]'
+                  : 'bg-[#1E293B] border-[#334155] text-[#94A3B8]'
+              }`}
+              title="Real-time Server-Sent Events live stream"
+            >
+              <Radio className={`w-3 h-3 ${sseConnected ? 'text-[#38BDF8]' : 'text-[#64748B]'}`} />
+              {sseConnected ? 'LIVE SSE' : 'SYNCING'}
+            </span>
             <span className="text-[#3B628A] hidden md:inline">|</span>
             <span className="hidden md:inline-flex items-center gap-1 font-semibold text-white">
               <PhoneCall className="w-3 h-3 text-[#60A5FA]" />
@@ -285,6 +385,14 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => openCertificateVerifier('')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0066B3] hover:bg-[#0284C7] text-white border border-[#38BDF8]/40 text-[11px] font-bold cursor-pointer transition"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Verify Certificate
+              </button>
               <button
                 type="button"
                 onClick={() => loadAll(false)}
@@ -399,6 +507,7 @@ export default function App() {
               activeRole={activeRole}
               initialSearch={globalSearch}
               onRefresh={() => loadAll(false)}
+              onOpenVerifier={openCertificateVerifier}
             />
           ) : mode === 'FIELD' ? (
             <FieldCrewMobile
@@ -410,6 +519,7 @@ export default function App() {
             <ResidentPortal
               initialTrackQuery={globalSearch.toUpperCase().startsWith('BP-') ? globalSearch : ''}
               onGlobalRefresh={() => loadAll(false)}
+              onOpenVerifier={openCertificateVerifier}
             />
           )}
         </div>
@@ -493,6 +603,40 @@ export default function App() {
           </div>
         </div>
       </footer>
+      {/* Public Cryptographic Certificate Verifier Modal */}
+      <CertificateVerifierModal
+        open={verifierOpen}
+        initialQuery={verifierQuery}
+        onClose={() => setVerifierOpen(false)}
+      />
+
+      {/* Real-Time Live SSE Toast Banner */}
+      {liveToast && (
+        <div
+          className={`fixed bottom-4 right-4 z-[1200] max-w-md bg-white border-2 shadow-xl px-4 py-3 flex items-start gap-3 text-xs ${
+            liveToast.isAlert
+              ? 'border-[#C81E1E] border-l-6 border-l-[#C81E1E]'
+              : 'border-[#003A70] border-l-6 border-l-[#0066B3]'
+          }`}
+        >
+          <Radio
+            className={`w-4 h-4 shrink-0 mt-0.5 ${liveToast.isAlert ? 'text-[#C81E1E]' : 'text-[#0066B3]'}`}
+          />
+          <div className="flex-1">
+            <div className="font-bold uppercase tracking-wider text-[10px] text-[#475569]">
+              Live Registry Event • {liveToast.at}
+            </div>
+            <div className="font-semibold text-[#0F172A] mt-0.5">{liveToast.text}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveToast(null)}
+            className="text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

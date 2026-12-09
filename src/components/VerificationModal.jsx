@@ -32,6 +32,7 @@ export default function VerificationModal({
   onUpdated,
   onOpenCertificate,
   onOpenWhatsApp,
+  onOpenDossier,
 }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -309,6 +310,18 @@ export default function VerificationModal({
                           </li>
                         ))}
                       </ul>
+                      {onOpenDossier && (
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => onOpenDossier(wo.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[2px] bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs font-bold cursor-pointer"
+                          >
+                            <FileWarning className="w-3.5 h-3.5" />
+                            Generate SIU / AGSA Forensic Dossier (MFMA Sec. 32)
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

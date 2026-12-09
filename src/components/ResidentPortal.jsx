@@ -8,7 +8,6 @@ import {
   Users,
   Send,
   Search,
-  Sparkles,
   ShieldCheck,
   MessageCircle,
   GitMerge,
@@ -32,7 +31,7 @@ const PUBLIC_STATUS_BADGE = {
   UNDER_QUALITY_AUDIT: { label: 'Under Quality Re-Inspection', cls: 'bg-rose-50 text-rose-800 border-rose-300' },
 };
 
-export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh }) {
+export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh, onOpenVerifier }) {
   const [tab, setTab] = useState('CROWD_QA'); // REPORT | CROWD_QA | WARD_PROOF
   const [feed, setFeed] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -255,6 +254,18 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
           <p className="text-xs text-[#444444] max-w-2xl">
             Duplicate reports within 50m merge automatically to escalate priority, and residents can confirm or dispute contractor workmanship <b>before</b> 30-day MFMA payouts are released.
           </p>
+          {onOpenVerifier && (
+            <div className="pt-1.5">
+              <button
+                type="button"
+                onClick={() => onOpenVerifier('')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EDF4FA] hover:bg-[#DCEBFA] border border-[#003A70] text-[#003A70] text-xs font-bold rounded-[2px] cursor-pointer transition"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Verify Official MFMA Certificate Seal (AGSA Public Check)
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-2 shrink-0">

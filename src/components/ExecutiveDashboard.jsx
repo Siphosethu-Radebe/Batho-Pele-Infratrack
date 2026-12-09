@@ -19,6 +19,11 @@ import {
   Printer,
   Lock,
   Cloud,
+  Zap,
+  FileWarning,
+  ShieldCheck,
+  ShieldOff,
+  X,
 } from 'lucide-react';
 import {
   api,
@@ -37,6 +42,7 @@ import CertificateModal from './CertificateModal.jsx';
 import WhatsAppCardModal from './WhatsAppCardModal.jsx';
 import IntegrationsConsole from './IntegrationsConsole.jsx';
 import MayCoBriefModal from './MayCoBriefModal.jsx';
+import ForensicDossierModal from './ForensicDossierModal.jsx';
 import AnimatedCounter from './AnimatedCounter.jsx';
 
 export default function ExecutiveDashboard({
@@ -49,16 +55,22 @@ export default function ExecutiveDashboard({
   activeRole,
   initialSearch = '',
   onRefresh,
+  onOpenVerifier,
 }) {
   const [subTab, setSubTab] = useState('COMMAND'); // COMMAND | CERTIFICATES | WHATSAPP | WARDS | FLEET | AUDIT | INTEGRATIONS
   const [clientEntityFilter, setClientEntityFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [verifyModalOrderId, setVerifyModalOrderId] = useState(null);
+  const [dossierOrderId, setDossierOrderId] = useState(null);
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false);
   const [activeCertificate, setActiveCertificate] = useState(null);
   const [activeWhatsAppItem, setActiveWhatsAppItem] = useState(null);
   const [mayCoBriefOpen, setMayCoBriefOpen] = useState(false);
   const [verifyingCsdId, setVerifyingCsdId] = useState(null);
+  const [autoDispatchingId, setAutoDispatchingId] = useState(null);
+  const [retentionBusyCert, setRetentionBusyCert] = useState(null);
+  const [crewStatusBusyId, setCrewStatusBusyId] = useState(null);
+  const [actionBanner, setActionBanner] = useState(null);
 
   const [search, setSearch] = useState(initialSearch);
   React.useEffect(() => {
@@ -78,7 +90,11 @@ export default function ExecutiveDashboard({
       : workOrders.filter((wo) => wo.client_entity === clientEntityFilter);
 
   const filteredOrders = entityScopedOrders.filter((wo) => {
-    if (statusFilter !== 'ALL' && wo.status !== statusFilter) return false;
+    if (statusFilter === 'SLA_BREACHED') {
+      if (!wo.sla_breached) return false;
+    } else if (statusFilter !== 'ALL' && wo.status !== statusFilter) {
+      return false;
+    }
     if (wardFilter !== 'ALL' && String(wo.ward_number) !== String(wardFilter)) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -91,19 +107,98 @@ export default function ExecutiveDashboard({
 
   const certifiedBatchTotalZar = certificates.reduce((s, c) => s + (c.verified_amount_zar || 0), 0);
   const certifiedNetPayableZar = certificates.reduce((s, c) => s + (c.net_payable_zar || c.verified_amount_zar || 0), 0);
-  const certifiedRetentionZar = certificates.reduce((s, c) => s + (c.retention_held_zar || 0), 0);
+  const certifiedRetentionZar = certificates.reduce(
+    (s, c) => s + ((c.retention_status || 'HELD_DEFECTS_PERIOD') === 'HELD_DEFECTS_PERIOD' ? (c.retention_held_zar || 0) : 0),
+    0
+  );
   const canDispatch = activeRole ? activeRole.canDispatch : true;
+  const canApprovePayment = activeRole ? activeRole.canApprovePayment : true;
+
+  const showBanner = (type, text) => {
+    setActionBanner({ type, text });
+  };
 
   const handleQuickDispatch = async (woId, crewId) => {
     if (!crewId) return;
     setQuickAssigningId(woId);
+    setActionBanner(null);
     try {
       await api.dispatchCrew(woId, crewId);
+      showBanner('success', `Contractor dispatched to ${woId} after CSD Tax Compliance verification.`);
       await onRefresh();
     } catch (err) {
-      alert(err.message);
+      showBanner('error', err.message);
     } finally {
       setQuickAssigningId(null);
+    }
+  };
+
+  const handleAutoDispatch = async (woId) => {
+    setAutoDispatchingId(woId);
+    setActionBanner(null);
+    try {
+      const res = await api.autoDispatchCrew(woId);
+      const r = res.recommendation;
+      showBanner(
+        'success',
+        `Smart Geo-Router dispatched ${r?.crew?.name || 'optimal crew'} to ${woId} (${r?.distance_km ?? '?'}km away • ${r?.dept_match ? 'Exact Specialty Match' : 'Multi-Disciplinary'} • Trust ${r?.crew?.trust_score ?? 90}/100).`
+      );
+      await onRefresh();
+    } catch (err) {
+      showBanner('error', err.message);
+    } finally {
+      setAutoDispatchingId(null);
+    }
+  };
+
+  const handleRetentionAction = async (certNumber, action) => {
+    setRetentionBusyCert(certNumber);
+    setActionBanner(null);
+    try {
+      await api.updateRetentionStatus(certNumber, {
+        action,
+        notes:
+          action === 'RELEASE'
+            ? 'Defects liability inspection passed with zero unresolved resident disputes. 10% retention authorised for EFT release.'
+            : 'Contractor failed to remediate defect within notice period. 10% retention forfeited to Municipality.',
+      });
+      showBanner(
+        action === 'RELEASE' ? 'success' : 'error',
+        action === 'RELEASE'
+          ? `10% Defects Retention RELEASED for final EFT on ${certNumber}.`
+          : `10% Defects Retention FORFEITED due to defect on ${certNumber} (contractor trust score penalized).`
+      );
+      await onRefresh();
+    } catch (err) {
+      showBanner('error', err.message);
+    } finally {
+      setRetentionBusyCert(null);
+    }
+  };
+
+  const handleCrewStatusToggle = async (crew) => {
+    const nextStatus = crew.status === 'SUSPENDED' ? 'IDLE' : 'SUSPENDED';
+    setCrewStatusBusyId(crew.id);
+    setActionBanner(null);
+    try {
+      await api.updateCrewStatus(crew.id, {
+        status: nextStatus,
+        reason:
+          nextStatus === 'SUSPENDED'
+            ? 'Suspended by CFO / PMU Gatekeeper pending SIU irregular expenditure review.'
+            : 'Reinstated to active municipal panel after CSD & technical compliance clearance.',
+      });
+      showBanner(
+        nextStatus === 'SUSPENDED' ? 'error' : 'success',
+        nextStatus === 'SUSPENDED'
+          ? `${crew.name} suspended from municipal dispatch panel.`
+          : `${crew.name} reinstated to active contractor dispatch panel.`
+      );
+      await onRefresh();
+    } catch (err) {
+      showBanner('error', err.message);
+    } finally {
+      setCrewStatusBusyId(null);
     }
   };
 
@@ -137,6 +232,14 @@ export default function ExecutiveDashboard({
             <Award className="w-3.5 h-3.5" />
             mSCOA Payout CSV
           </a>
+          <a
+            href="/api/reports/fraud-export"
+            download
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[2px] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] text-xs font-bold transition"
+          >
+            <FileWarning className="w-3.5 h-3.5" />
+            SIU Fraud CSV
+          </a>
           <button
             type="button"
             disabled={!canDispatch}
@@ -149,6 +252,26 @@ export default function ExecutiveDashboard({
           </button>
         </div>
       </div>
+
+      {/* Inline Action Feedback Banner (replaces browser alert dialogs) */}
+      {actionBanner && (
+        <div
+          className={`p-3 rounded-[2px] border text-xs font-semibold flex items-center justify-between gap-3 ${
+            actionBanner.type === 'error'
+              ? 'bg-[#FEF2F2] border-[#FECACA] border-l-4 border-l-[#C81E1E] text-[#991B1B]'
+              : 'bg-[#EDF4FA] border-[#C8DDF0] border-l-4 border-l-[#0066B3] text-[#003A70]'
+          }`}
+        >
+          <span>{actionBanner.text}</span>
+          <button
+            type="button"
+            onClick={() => setActionBanner(null)}
+            className="p-0.5 hover:opacity-75 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Client Entity Scope Filter */}
       <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#DCE3EC] rounded-[3px] px-3 py-2">
@@ -247,13 +370,13 @@ export default function ExecutiveDashboard({
       </div>
 
       {/* Sub-navigation Tabs (Formal gov.za flat tabs) */}
-      <div className="bg-white border border-[#DCE3EC] rounded-[3px] px-2 flex items-center gap-1 overflow-x-auto">
+      <div className="bg-white border border-[#DCE3EC] rounded-[3px] px-1.5 flex items-center justify-between gap-0.5 overflow-x-auto">
         {[
           { id: 'COMMAND', label: 'Live Map & Work Orders', icon: MapPin },
-          { id: 'CERTIFICATES', label: `MFMA Certificates & 10% Retention (${certificates.length})`, icon: Award },
-          { id: 'WHATSAPP', label: `Councillor WhatsApp (${whatsappNotifications.length})`, icon: MessageCircle },
+          { id: 'CERTIFICATES', label: `MFMA Certificates (${certificates.length})`, icon: Award },
+          { id: 'WHATSAPP', label: `WhatsApp (${whatsappNotifications.length})`, icon: MessageCircle },
           { id: 'WARDS', label: 'Ward SLA & Budget', icon: BarChart3 },
-          { id: 'FLEET', label: 'CSD & Tax Compliance', icon: Users },
+          { id: 'FLEET', label: 'CSD & Tax', icon: Users },
           { id: 'AUDIT', label: 'AGSA Audit Trail', icon: FileText },
           { id: 'INTEGRATIONS', label: 'Integrations & Cloud', icon: Cloud },
         ].map((tab) => {
@@ -264,13 +387,13 @@ export default function ExecutiveDashboard({
               key={tab.id}
               type="button"
               onClick={() => setSubTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-3 text-xs font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2.5 text-[11px] font-bold border-b-3 transition whitespace-nowrap cursor-pointer ${
                 active
                   ? 'border-[#003A70] text-[#003A70] bg-[#EDF4FA]/60'
                   : 'border-transparent text-[#525866] hover:text-[#0F172A] hover:bg-[#F5F7FA]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               {tab.label}
             </button>
           );
@@ -340,36 +463,57 @@ export default function ExecutiveDashboard({
                           </span>
 
                           {wo.status === 'REPORTED' ? (
-                            <select
-                              disabled={quickAssigningId === wo.id}
-                              defaultValue=""
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => handleQuickDispatch(wo.id, e.target.value)}
-                              className="text-[11px] font-semibold bg-slate-900 text-white rounded-md px-2 py-1 cursor-pointer"
-                            >
-                              <option value="" disabled>Dispatch Contractor…</option>
-                              {crews.filter((c) => c.status !== 'SUSPENDED').map((c) => (
-                                <option key={c.id} value={c.id}>{c.name}</option>
-                              ))}
-                            </select>
+                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                disabled={!canDispatch || autoDispatchingId === wo.id}
+                                title={!canDispatch ? 'Switch to PMU Engineer or Dispatch Officer to dispatch' : 'Smart Geo-Routing: auto-assign nearest compliant specialist'}
+                                onClick={() => handleAutoDispatch(wo.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                <Zap className="w-3 h-3" />
+                                {autoDispatchingId === wo.id ? 'Routing…' : 'Smart Auto'}
+                              </button>
+                              <select
+                                disabled={!canDispatch || quickAssigningId === wo.id}
+                                defaultValue=""
+                                onChange={(e) => handleQuickDispatch(wo.id, e.target.value)}
+                                className="text-[11px] font-semibold bg-[#003A70] disabled:opacity-40 text-white rounded-[2px] px-1.5 py-1 cursor-pointer"
+                              >
+                                <option value="" disabled>Manual…</option>
+                                {crews.filter((c) => c.status !== 'SUSPENDED' && c.csd_tax_status !== 'NON_COMPLIANT').map((c) => (
+                                  <option key={c.id} value={c.id}>{c.name}</option>
+                                ))}
+                              </select>
+                            </div>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setVerifyModalOrderId(wo.id);
-                              }}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
-                                isFraud
-                                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                                  : isPending
-                                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
-                                  : 'bg-slate-800 text-white'
-                              }`}
-                            >
-                              <Eye className="w-3 h-3" />
-                              {isFraud ? 'Inspect Blocked Claim' : 'Issue Certificate'}
-                            </button>
+                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              {isFraud && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDossierOrderId(wo.id)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#7F1D1D] hover:bg-[#991B1B] text-white text-[10px] font-bold cursor-pointer"
+                                  title="Open printable SIU / AGSA Section 32 Forensic Dossier"
+                                >
+                                  <FileWarning className="w-3 h-3" />
+                                  SIU Dossier
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setVerifyModalOrderId(wo.id)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-[11px] font-bold cursor-pointer ${
+                                  isFraud
+                                    ? 'bg-[#C81E1E] hover:bg-[#991B1B] text-white'
+                                    : isPending
+                                    ? 'bg-[#003A70] hover:bg-[#0066B3] text-white'
+                                    : 'bg-slate-800 text-white'
+                                }`}
+                              >
+                                <Eye className="w-3 h-3" />
+                                {isFraud ? 'Inspect Claim' : 'Issue Certificate'}
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -409,6 +553,7 @@ export default function ExecutiveDashboard({
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="FLAGGED_FRAUD">Ghost-Billing Blocked</option>
+                  <option value="SLA_BREACHED">SLA Overdue / Breached ({kpis.sla_breached_count || 0})</option>
                   <option value="PENDING_VERIFICATION">Awaiting Certificate</option>
                   <option value="REPORTED">Unassigned</option>
                   <option value="DISPATCHED">Dispatched</option>
@@ -537,7 +682,7 @@ export default function ExecutiveDashboard({
                           <span className={`inline-block text-[11px] px-2 py-0.5 rounded-full border ${st.badgeClass}`}>
                             {st.label}
                           </span>
-                          <div className="mt-1">
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
                             {wo.certificate_number ? (
                               <span className="font-mono text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
                                 {wo.certificate_number}
@@ -545,6 +690,17 @@ export default function ExecutiveDashboard({
                             ) : (
                               <span className={`inline-block text-[10px] px-1.5 py-0.5 rounded ${inv.className}`}>
                                 {inv.label}
+                              </span>
+                            )}
+                            {wo.status !== 'VERIFIED' && (
+                              <span
+                                className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] border ${
+                                  wo.sla_breached
+                                    ? 'bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]'
+                                    : 'bg-[#EDF4FA] text-[#003A70] border-[#C8DDF0]'
+                                }`}
+                              >
+                                {wo.sla_breached ? 'SLA OVERDUE' : `SLA ${wo.sla_remaining_hours ?? wo.sla_hours}h`}
                               </span>
                             )}
                           </div>
@@ -560,17 +716,39 @@ export default function ExecutiveDashboard({
                         </td>
 
                         <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setVerifyModalOrderId(wo.id);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#003A70] hover:bg-[#0F172A] text-white text-[11px] font-bold cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Inspect
-                          </button>
+                          <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            {wo.status === 'REPORTED' && (
+                              <button
+                                type="button"
+                                disabled={!canDispatch || autoDispatchingId === wo.id}
+                                title={!canDispatch ? 'Switch to PMU Engineer or Dispatch Officer' : 'Smart Geo-Routing Auto-Dispatch'}
+                                onClick={() => handleAutoDispatch(wo.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 bg-[#0066B3] hover:bg-[#003A70] disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                <Zap className="w-3 h-3" />
+                                {autoDispatchingId === wo.id ? '…' : 'Auto'}
+                              </button>
+                            )}
+                            {wo.status === 'FLAGGED_FRAUD' && (
+                              <button
+                                type="button"
+                                onClick={() => setDossierOrderId(wo.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-[10px] font-bold cursor-pointer"
+                                title="Generate SIU / AGSA Forensic Dossier"
+                              >
+                                <FileWarning className="w-3 h-3" />
+                                SIU
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setVerifyModalOrderId(wo.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#003A70] hover:bg-[#0F172A] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Inspect
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -616,76 +794,134 @@ export default function ExecutiveDashboard({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {certificates.map((cert) => (
-              <div
-                key={cert.cert_number}
-                className="bg-white rounded-xl border border-emerald-200 shadow-xs overflow-hidden flex flex-col justify-between"
-              >
-                <div>
-                  <div className="px-4 py-3 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between">
-                    <span className="font-mono text-xs font-black text-emerald-900">{cert.cert_number}</span>
-                    <span className="font-mono text-xs font-extrabold text-slate-900">
-                      {formatZar(cert.verified_amount_zar)}
-                    </span>
-                  </div>
+            {certificates.map((cert) => {
+              const retStatus = cert.retention_status || 'HELD_DEFECTS_PERIOD';
+              const isHeld = retStatus === 'HELD_DEFECTS_PERIOD';
+              const isReleased = retStatus === 'RELEASED_PAID';
+              const isForfeited = retStatus === 'FORFEITED_DEFECT';
+              const retBusy = retentionBusyCert === cert.cert_number;
 
-                  <div className="grid grid-cols-2 gap-1 p-2 bg-slate-100">
-                    <img src={cert.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover rounded" />
-                    <img src={cert.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded" />
-                  </div>
-
-                  <div className="p-4 space-y-2 text-xs">
-                    <div className="text-[10px] font-bold uppercase text-emerald-700">{cert.client_entity}</div>
-                    <h3 className="font-bold text-slate-900 leading-snug">{cert.title}</h3>
-                    <div className="text-[11px] text-slate-500">
-                      Ward {cert.ward_number} • {cert.street_address}
+              return (
+                <div
+                  key={cert.cert_number}
+                  className="bg-white rounded-[3px] border border-[#C8DDF0] shadow-xs overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="px-4 py-3 bg-[#EDF4FA] border-b border-[#C8DDF0] flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-black text-[#003A70]">{cert.cert_number}</span>
+                      <span
+                        className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-[2px] border ${
+                          isReleased
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                            : isForfeited
+                            ? 'bg-red-50 text-red-800 border-red-300'
+                            : 'bg-white text-[#003A70] border-[#C8DDF0]'
+                        }`}
+                      >
+                        {isReleased ? '10% RELEASED ✓' : isForfeited ? '10% FORFEITED' : '10% RETENTION HELD'}
+                      </span>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">Contractor</span>
-                        <span className="font-semibold text-slate-800">{cert.contractor_name}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">mSCOA Vote / CSD</span>
-                        <span className="font-mono text-slate-800">{cert.mscoa_vote_code || '0140-2210-RDS'} • {cert.csd_number}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">10% Retention / Net EFT</span>
-                        <span className="font-mono font-bold text-[#003A70]">
-                          -{formatZar(cert.retention_held_zar)} → {formatZar(cert.net_payable_zar || cert.verified_amount_zar)}
+                    <div className="grid grid-cols-2 gap-1 p-2 bg-slate-100">
+                      <img src={cert.before_photo_url} alt="Before" className="w-full aspect-[16/10] object-cover rounded-[2px]" />
+                      <img src={cert.after_photo_url} alt="After" className="w-full aspect-[16/10] object-cover rounded-[2px]" />
+                    </div>
+
+                    <div className="p-4 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase text-[#0066B3]">{cert.client_entity}</span>
+                        <span className="font-mono text-xs font-extrabold text-[#0F172A]">
+                          {formatZar(cert.verified_amount_zar)}
                         </span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-500">GPS & Duration</span>
-                        <span className="font-mono font-bold text-emerald-700">
-                          {cert.before_distance_m}m / {cert.after_distance_m}m • {cert.repair_duration_min}m ✓
-                        </span>
+                      <h3 className="font-bold text-slate-900 leading-snug">{cert.title}</h3>
+                      <div className="text-[11px] text-slate-500">
+                        Ward {cert.ward_number} • {cert.street_address}
                       </div>
+
+                      <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Contractor</span>
+                          <span className="font-semibold text-slate-800">{cert.contractor_name}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">mSCOA Vote / CSD</span>
+                          <span className="font-mono text-slate-800">{cert.mscoa_vote_code || '0140-2210-RDS'} • {cert.csd_number}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">10% Retention / Net EFT</span>
+                          <span className="font-mono font-bold text-[#003A70]">
+                            -{formatZar(cert.retention_held_zar)} → {formatZar(cert.net_payable_zar || cert.verified_amount_zar)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">GPS &amp; Duration</span>
+                          <span className="font-mono font-bold text-emerald-700">
+                            {cert.before_distance_m}m / {cert.after_distance_m}m • {cert.repair_duration_min}m ✓
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 10% Defects Retention Lifecycle Controls */}
+                      {isHeld && (
+                        <div className="pt-2.5 border-t border-slate-100 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!canApprovePayment || retBusy}
+                            title={!canApprovePayment ? 'MFMA Sec. 65: Requires CFO or PMU Engineer role' : 'Release 10% defects retention after liability check'}
+                            onClick={() => handleRetentionAction(cert.cert_number, 'RELEASE')}
+                            className="flex-1 py-1.5 px-2 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] disabled:opacity-40 text-white text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            {retBusy ? 'Processing…' : 'Release 10% Retention'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canApprovePayment || retBusy}
+                            title={!canApprovePayment ? 'MFMA Sec. 65: Requires CFO or PMU Engineer role' : 'Forfeit 10% retention due to unresolved workmanship defect'}
+                            onClick={() => handleRetentionAction(cert.cert_number, 'FORFEIT')}
+                            className="py-1.5 px-2.5 rounded-[2px] bg-[#FEF2F2] hover:bg-[#FEE2E2] disabled:opacity-40 text-[#991B1B] border border-[#FECACA] text-[10px] font-bold cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Forfeit
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
 
-                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveCertificate(cert)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    PDF Certificate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveWhatsAppItem(cert)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 text-xs font-extrabold cursor-pointer"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    WhatsApp Card
-                  </button>
+                  <div className="px-4 py-3 bg-[#F8FAFC] border-t border-slate-200 flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setActiveCertificate(cert)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#003A70] hover:bg-[#0066B3] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        PDF
+                      </button>
+                      {onOpenVerifier && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenVerifier(cert.cert_number)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-white hover:bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0] text-[11px] font-bold cursor-pointer"
+                          title="Independently verify SHA-256 cryptographic seal"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Verify Seal
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveWhatsAppItem(cert)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 text-[11px] font-extrabold cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WhatsApp
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -790,16 +1026,134 @@ export default function ExecutiveDashboard({
             })}
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">District & Local Municipality Ward Scorecard</h2>
-              <a
-                href="/api/reports/export"
-                download
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
-              >
-                <Download className="w-3.5 h-3.5" /> Full Audit CSV
-              </a>
+          {/* Visual Ward Spend vs Blocked Ghost-Billing Analytics & Contractor Leaderboard */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 bg-white rounded-[3px] border border-[#DCE3EC] p-4 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#003A70]">
+                    Ward Certified Payouts vs. Blocked Ghost-Billing
+                  </h3>
+                  <p className="text-[11px] text-[#525866]">
+                    Live MFMA capital expenditure protected across Emfuleni &amp; SANRAL corridors
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-[10px] font-bold">
+                  <span className="inline-flex items-center gap-1 text-[#003A70]">
+                    <span className="w-2.5 h-2.5 bg-[#0066B3] inline-block" /> Certified
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#C81E1E]">
+                    <span className="w-2.5 h-2.5 bg-[#C81E1E] inline-block" /> Blocked Fraud
+                  </span>
+                </div>
+              </div>
+              {(() => {
+                const maxWardVal = Math.max(
+                  ...wards.map((w) => Math.max(w.verified_spend_zar || 0, w.blocked_fraud_zar || 0)),
+                  10000
+                );
+                return (
+                  <div className="space-y-2.5">
+                    {wards.map((w) => {
+                      const certPct = Math.round(((w.verified_spend_zar || 0) / maxWardVal) * 100);
+                      const fraudPct = Math.round(((w.blocked_fraud_zar || 0) / maxWardVal) * 100);
+                      return (
+                        <div key={w.ward_number} className="space-y-1 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[#0F172A]">
+                              Ward {w.ward_number} — {w.name}
+                            </span>
+                            <span className="font-mono text-[11px] text-[#475569]">
+                              <b className="text-[#003A70]">{formatZar(w.verified_spend_zar)}</b>
+                              {w.blocked_fraud_zar > 0 && (
+                                <span className="text-[#C81E1E] ml-2">
+                                  / Blocked {formatZar(w.blocked_fraud_zar)}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="w-full bg-[#F1F5F9] h-2 overflow-hidden">
+                              <div className="h-full bg-[#0066B3]" style={{ width: `${Math.max(certPct, w.verified_spend_zar > 0 ? 4 : 0)}%` }} />
+                            </div>
+                            {w.blocked_fraud_zar > 0 && (
+                              <div className="w-full bg-[#FEF2F2] h-1.5 overflow-hidden">
+                                <div className="h-full bg-[#C81E1E]" style={{ width: `${Math.max(fraudPct, 4)}%` }} />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="lg:col-span-5 bg-white rounded-[3px] border border-[#DCE3EC] p-4 shadow-2xs space-y-3">
+              <div className="border-b border-[#E2E8F0] pb-2">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#003A70]">
+                  Contractor Proof-of-Work Trust Leaderboard
+                </h3>
+                <p className="text-[11px] text-[#525866]">
+                  Ranked by 20m GPS compliance, live camera integrity &amp; SARS CSD standing
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {[...crews]
+                  .sort((a, b) => (b.trust_score || 0) - (a.trust_score || 0))
+                  .map((c, idx) => (
+                    <div key={c.id} className="space-y-1 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-[#EDF4FA] text-[#003A70] border border-[#C8DDF0]">
+                            #{idx + 1}
+                          </span>
+                          <span className="font-bold text-[#0F172A] truncate">{c.name}</span>
+                        </div>
+                        <span
+                          className={`font-mono text-[11px] font-extrabold shrink-0 ${
+                            c.status === 'SUSPENDED' || c.trust_score < 70
+                              ? 'text-[#C81E1E]'
+                              : 'text-[#003A70]'
+                          }`}
+                        >
+                          {c.trust_score}/100 {c.status === 'SUSPENDED' ? '(SUSPENDED)' : ''}
+                        </span>
+                      </div>
+                      <div className="w-full bg-[#F1F5F9] h-2 overflow-hidden">
+                        <div
+                          className={`h-full ${
+                            c.status === 'SUSPENDED' || c.trust_score < 70 ? 'bg-[#C81E1E]' : 'bg-[#003A70]'
+                          }`}
+                          style={{ width: `${c.trust_score}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-[3px] border border-[#DCE3EC] shadow-2xs overflow-hidden">
+            <div className="px-4 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900">District &amp; Local Municipality Ward Scorecard</h2>
+              <div className="flex items-center gap-2">
+                <a
+                  href="/api/reports/fraud-export"
+                  download
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] text-xs font-bold"
+                >
+                  <FileWarning className="w-3.5 h-3.5" /> SIU Fraud CSV
+                </a>
+                <a
+                  href="/api/reports/export"
+                  download
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border border-[#C8DDF0] text-xs font-bold"
+                >
+                  <Download className="w-3.5 h-3.5" /> Full Audit CSV
+                </a>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs border border-[#DCE3EC]">
@@ -908,24 +1262,43 @@ export default function ExecutiveDashboard({
                       style={{ width: `${crew.trust_score}%` }}
                     />
                   </div>
-                  {crew.entity_type === 'EXTERNAL_CONTRACTOR' && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {crew.entity_type === 'EXTERNAL_CONTRACTOR' && (
+                      <button
+                        type="button"
+                        disabled={verifyingCsdId === crew.id}
+                        onClick={async () => {
+                          setVerifyingCsdId(crew.id);
+                          try {
+                            await api.verifyCsdSupplier(crew.csd_number);
+                            showBanner('success', `National Treasury CSD & SARS Tax Pin refreshed for ${crew.name}.`);
+                            await onRefresh();
+                          } catch (err) {
+                            showBanner('error', err.message);
+                          } finally {
+                            setVerifyingCsdId(null);
+                          }
+                        }}
+                        className="flex-1 py-1.5 px-2 rounded-[2px] bg-[#F5F7FA] hover:bg-[#EDF4FA] border border-[#DCE3EC] text-[#003A70] text-[11px] font-bold cursor-pointer"
+                      >
+                        {verifyingCsdId === crew.id ? 'Checking CSD…' : 'Re-Verify CSD Tax Pin'}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      disabled={verifyingCsdId === crew.id}
-                      onClick={async () => {
-                        setVerifyingCsdId(crew.id);
-                        try {
-                          await api.verifyCsdSupplier(crew.csd_number);
-                          await onRefresh();
-                        } finally {
-                          setVerifyingCsdId(null);
-                        }
-                      }}
-                      className="mt-3 w-full py-1.5 rounded-[2px] bg-[#F5F7FA] hover:bg-[#EDF4FA] border border-[#DCE3EC] text-[#003A70] text-[11px] font-bold cursor-pointer"
+                      disabled={!canApprovePayment || crewStatusBusyId === crew.id}
+                      title={!canApprovePayment ? 'MFMA Sec. 65: Requires CFO or PMU Engineer role' : isSuspended ? 'Reinstate contractor to dispatch panel' : 'Suspend contractor from receiving work orders'}
+                      onClick={() => handleCrewStatusToggle(crew)}
+                      className={`inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-[2px] text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isSuspended
+                          ? 'bg-[#003A70] hover:bg-[#0066B3] text-white'
+                          : 'bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA]'
+                      }`}
                     >
-                      {verifyingCsdId === crew.id ? 'Checking National Treasury CSD...' : 'Re-Verify CSD & SARS Tax Pin'}
+                      {isSuspended ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldOff className="w-3.5 h-3.5" />}
+                      {crewStatusBusyId === crew.id ? 'Updating…' : isSuspended ? 'Reinstate' : 'Suspend (SIU)'}
                     </button>
-                  )}
+                  </div>
                 </div>
               </div>
             );
@@ -987,6 +1360,15 @@ export default function ExecutiveDashboard({
         onUpdated={() => onRefresh()}
         onOpenCertificate={(cert) => setActiveCertificate(cert)}
         onOpenWhatsApp={(wo) => setActiveWhatsAppItem(wo)}
+        onOpenDossier={(woId) => {
+          setVerifyModalOrderId(null);
+          setDossierOrderId(woId);
+        }}
+      />
+
+      <ForensicDossierModal
+        workOrderId={dossierOrderId}
+        onClose={() => setDossierOrderId(null)}
       />
 
       <NewDispatchModal
@@ -1000,6 +1382,14 @@ export default function ExecutiveDashboard({
       <CertificateModal
         certificate={activeCertificate}
         onClose={() => setActiveCertificate(null)}
+        onVerifyCertificate={
+          onOpenVerifier
+            ? (certNumber) => {
+                setActiveCertificate(null);
+                onOpenVerifier(certNumber);
+              }
+            : undefined
+        }
       />
 
       <WhatsAppCardModal

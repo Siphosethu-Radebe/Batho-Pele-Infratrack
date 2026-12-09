@@ -189,3 +189,79 @@ export function evaluateWorkOrderFraud(db, wo) {
     riskLevel: hasCritical ? 'CRITICAL' : hasHigh ? 'HIGH' : flags.length > 0 ? 'MEDIUM' : 'CLEAR',
   };
 }
+
+/**
+ * Re-computes the cryptographic SHA-256 seal of an MFMA Completion Certificate
+ * so AGSA auditors, Finance officers, or residents can prove zero tampering.
+ */
+export function verifyCertificateIntegrity(cert) {
+  if (!cert || !cert.cert_number) {
+    return { valid: false, reason: 'Certificate record missing.' };
+  }
+  const expectedNet = sha256Hex(
+    `${cert.cert_number}|${cert.work_order_id}|${cert.before_hash}|${cert.after_hash}|${cert.net_payable_zar}`
+  );
+  // Also accept legacy gross-amount seal for older seeded records
+  const expectedGross = sha256Hex(
+    `${cert.cert_number}|${cert.work_order_id}|${cert.before_hash}|${cert.after_hash}|${cert.verified_amount_zar}`
+  );
+  const sealMatches =
+    cert.certificate_sha256 === expectedNet ||
+    cert.certificate_sha256 === expectedGross;
+  const taxCompliant = cert.csd_tax_status !== 'NON_COMPLIANT';
+
+  return {
+    valid: sealMatches && taxCompliant,
+    seal_matches: sealMatches,
+    tax_compliant: taxCompliant,
+    recomputed_sha256: expectedNet,
+    stored_sha256: cert.certificate_sha256,
+    reason: !taxCompliant
+      ? 'Contractor CSD Tax status is non-compliant.'
+      : sealMatches
+      ? 'Cryptographic SHA-256 seal verified against GPS & photo hashes.'
+      : 'Certificate SHA-256 signature mismatch — possible tampering.',
+  };
+}
+
+/**
+ * Smart Geo-Routing Auto-Dispatcher: selects the optimal compliant contractor
+ * by filtering out SUSPENDED & SARS Tax Non-Compliant vendors, preferring matching
+ * department/specialty, closest GPS distance, and highest Proof-of-Work Trust Score.
+ */
+export function selectOptimalCrew(crews, wo) {
+  const eligible = (crews || []).filter(
+    (c) => c.status !== 'SUSPENDED' && c.csd_tax_status !== 'NON_COMPLIANT'
+  );
+  if (!eligible.length) return null;
+
+  const deptKeyword =
+    wo.category === 'POTHOLE'
+      ? 'road'
+      : wo.category === 'WATER_LEAK'
+      ? 'water'
+      : 'light';
+
+  const scored = eligible.map((crew) => {
+    const distM = haversineMeters(wo.lat, wo.lng, crew.current_lat, crew.current_lng) ?? 25000;
+    const distKm = distM / 1000;
+    const deptMatch =
+      String(crew.department || '').toLowerCase().includes(deptKeyword) ||
+      String(crew.specialty || '').toUpperCase() === String(wo.category || '').toUpperCase();
+    const idleBonus = crew.status === 'IDLE' ? 18 : crew.status === 'EN_ROUTE' ? 6 : 0;
+    const specialtyBonus = deptMatch ? 30 : 0;
+    const trustBonus = Number(crew.trust_score || 50) * 0.5;
+    const proximityScore = Math.max(0, 40 - distKm * 2.5);
+    const totalScore = Number((specialtyBonus + idleBonus + trustBonus + proximityScore).toFixed(1));
+    return {
+      crew,
+      distance_m: distM,
+      distance_km: Number(distKm.toFixed(1)),
+      dept_match: deptMatch,
+      dispatch_score: totalScore,
+    };
+  });
+
+  scored.sort((a, b) => b.dispatch_score - a.dispatch_score);
+  return scored[0];
+}

@@ -1,9 +1,56 @@
 import React from 'react';
-import { X, Printer, ShieldCheck, CheckCircle2, MapPin, Clock, Fingerprint, Award } from 'lucide-react';
-import { formatZar, formatDateTime, CATEGORY_META } from '../api.js';
+import { X, Printer, ShieldCheck, CheckCircle2, MapPin, Clock, Fingerprint, Award, QrCode } from 'lucide-react';
+import { formatZar, formatDateTime } from '../api.js';
 
-export default function CertificateModal({ certificate, onClose }) {
+function DeterministicQrMatrix({ seed }) {
+  const size = 21;
+  const cells = [];
+  const isFinder = (r, c) =>
+    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+
+  let hash = 2166136261;
+  const str = String(seed || 'CERT-MFMA');
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      let dark = false;
+      if (isFinder(r, c)) {
+        const lr = r < 7 ? r : r - (size - 7);
+        const lc = c < 7 ? c : c - (size - 7);
+        dark =
+          lr === 0 || lr === 6 || lc === 0 || lc === 6 ||
+          (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+      } else if (r === 6 || c === 6) {
+        dark = (r + c) % 2 === 0;
+      } else {
+        const v = Math.imul(hash ^ (r * 31 + c * 17), 2654435761) >>> 0;
+        dark = (v & 3) === 0 || (v & 7) === 3;
+      }
+      if (dark) cells.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#003A70" />);
+    }
+  }
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className="w-20 h-20 bg-white p-1 border border-[#003A70] shrink-0" aria-label="Cryptographic Verification QR Code">
+      {cells}
+    </svg>
+  );
+}
+
+const RETENTION_LABELS = {
+  HELD_DEFECTS_PERIOD: { label: 'HELD — 10% Defects Liability', cls: 'bg-[#EDF4FA] text-[#003A70] border-[#C8DDF0]' },
+  RELEASED_PAID: { label: 'RELEASED & PAID ✓', cls: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
+  FORFEITED_DEFECT: { label: 'FORFEITED — DEFECT', cls: 'bg-red-50 text-red-800 border-red-300' },
+};
+
+export default function CertificateModal({ certificate, onClose, onVerifyCertificate }) {
   if (!certificate) return null;
+
+  const retentionStatus = certificate.retention_status || 'HELD_DEFECTS_PERIOD';
+  const retentionBadge = RETENTION_LABELS[retentionStatus] || RETENTION_LABELS.HELD_DEFECTS_PERIOD;
 
   const handlePrintPdf = () => {
     window.print();
@@ -126,6 +173,12 @@ export default function CertificateModal({ certificate, onClose }) {
                   {formatZar(certificate.net_payable_zar || certificate.verified_amount_zar)}
                 </span>
               </div>
+              <div className="flex justify-between items-center gap-2 pt-1">
+                <span className="text-[#374151]">Retention Status</span>
+                <span className={`font-mono text-[10px] font-bold px-2 py-0.5 border rounded-[2px] ${retentionBadge.cls}`}>
+                  {retentionBadge.label}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -185,15 +238,33 @@ export default function CertificateModal({ certificate, onClose }) {
             </div>
           </div>
 
-          {/* Cryptographic Seal & Signatory */}
-          <div className="border-t border-slate-200 pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-xs">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-slate-800">
-                <Fingerprint className="w-4 h-4 text-emerald-700" />
-                <span>Cryptographic Certificate Checksum (SHA-256)</span>
-              </div>
-              <div className="font-mono text-[10px] text-slate-600 break-all bg-slate-100 px-2.5 py-1.5 rounded border border-slate-200">
-                {certificate.certificate_sha256}
+          {/* Cryptographic Seal, QR Verifier & Signatory */}
+          <div className="border-t border-slate-200 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+            <div className="flex items-start gap-3">
+              <DeterministicQrMatrix seed={`${certificate.cert_number}|${certificate.certificate_sha256}`} />
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-[#003A70]">
+                  <Fingerprint className="w-4 h-4 text-[#0066B3]" />
+                  <span>Cryptographic Certificate Checksum (SHA-256)</span>
+                </div>
+                <div className="font-mono text-[10px] text-slate-600 break-all bg-slate-100 px-2.5 py-1.5 rounded border border-slate-200 max-w-md">
+                  {certificate.certificate_sha256}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <span className="font-mono text-[10px] text-slate-500 flex items-center gap-1">
+                    <QrCode className="w-3 h-3 text-[#003A70]" />
+                    Verify at /?verify={certificate.cert_number}
+                  </span>
+                  {onVerifyCertificate && (
+                    <button
+                      type="button"
+                      onClick={() => onVerifyCertificate(certificate.cert_number)}
+                      className="no-print text-[10px] font-bold text-[#0066B3] hover:underline cursor-pointer"
+                    >
+                      Run Live AGSA Verification →
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
             <div className="sm:text-right shrink-0">

@@ -120,6 +120,9 @@ export function initSchema() {
       retention_pct INTEGER NOT NULL DEFAULT 10,
       retention_held_zar INTEGER NOT NULL DEFAULT 0,
       net_payable_zar INTEGER NOT NULL DEFAULT 0,
+      retention_status TEXT NOT NULL DEFAULT 'HELD_DEFECTS_PERIOD',
+      retention_released_at TEXT,
+      retention_notes TEXT,
       before_distance_m REAL,
       after_distance_m REAL,
       repair_duration_min INTEGER,
@@ -203,13 +206,19 @@ export function logAudit({
   stmt.run(workOrderId, crewId, actor, actorRole, action, severity, details, createdAt);
 }
 
-// Auto-migrate if older schema lacks case_number column
+// Auto-migrate older SQLite schemas seamlessly without losing data
 try {
   const cols = db.prepare('PRAGMA table_info(work_orders)').all().map((c) => c.name);
   if (cols.length > 0 && !cols.includes('case_number')) {
     resetSchema();
   } else {
     initSchema();
+    const certCols = db.prepare('PRAGMA table_info(certificates)').all().map((c) => c.name);
+    if (certCols.length > 0 && !certCols.includes('retention_status')) {
+      db.exec("ALTER TABLE certificates ADD COLUMN retention_status TEXT NOT NULL DEFAULT 'HELD_DEFECTS_PERIOD';");
+      db.exec('ALTER TABLE certificates ADD COLUMN retention_released_at TEXT;');
+      db.exec('ALTER TABLE certificates ADD COLUMN retention_notes TEXT;');
+    }
   }
 } catch {
   resetSchema();
