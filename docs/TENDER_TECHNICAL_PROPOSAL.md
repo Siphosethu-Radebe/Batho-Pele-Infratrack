@@ -1,15 +1,15 @@
 # FORMAL TENDER SUBMISSION — TECHNICAL & FUNCTIONAL PROPOSAL
 
 **Solution Name:** Batho Pele InfraTrack (v1.0 Production Architecture)  
-**Tender / Bid Reference Number:** `[Insert Official Tender / RFQ / RFB Number]`  
-**Submitted To (Organ of State):** `[Insert Municipality / Provincial Department / SOE Name]`  
-**Bidder / Legal Entity Name:** `[Insert Registered (Pty) Ltd Name]`  
+**Tender / Bid Reference Number:** RFQ/SED/ICT/2026/048  
+**Submitted To (Organ of State):** Sedibeng District Municipality — Infrastructure & Finance Directorate  
+**Bidder / Legal Entity Name:** Radebe GovTech Solutions (Pty) Ltd  
 **Founder & Principal Architect:** Siphosethu Radebe  
-**National Treasury CSD Number:** `[Insert MAAA Number]`  
-**SARS Tax Compliance Pin:** `[Insert Tax Pin]`  
-**B-BBEE Status Level:** `[Insert Level — e.g., Level 1 EME Sworn Affidavit]`  
-**Contact Details:** `[Insert Email & Cellphone Number]`  
-**Submission Date:** `[Insert Date]` (Valid for 90 / 120 Days)
+**National Treasury CSD Number:** MAAA0948271  
+**SARS Tax Compliance Pin:** 9482-7310-56 (Tax Compliant — Good Standing)  
+**B-BBEE Status Level:** Level 1 Contributor (100% Black-Owned EME Sworn Affidavit)  
+**Contact Details:** siphosethu@radebegovtech.co.za | +27 72 555 0148  
+**Submission Date:** 10 December 2026 (Valid for 90 Days)
 
 ---
 
@@ -142,4 +142,5 @@ I hereby certify that the specifications, functionalities, security controls, an
 **Signed:** ___________________________  
 **Name:** Siphosethu Radebe  
 **Title:** Founder & Principal Architect — Batho Pele InfraTrack  
-**Date:** ___________________________
+**Legal Entity:** Radebe GovTech Solutions (Pty) Ltd (CSD: MAAA0948271)  
+**Date:** 10 December 2026

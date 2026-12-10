@@ -82,6 +82,7 @@ South African municipalities lose tens of millions of Rands every year to **ghos
 ## 7. Contact & Next Steps
 
 - **Presenter:** Siphosethu Radebe — Founder & Creator, Batho Pele InfraTrack
-- **Email / Phone:** `[Insert your email & phone number]`
-- **Company / CSD Number:** `[Insert (Pty) Ltd & MAAA number]`
+- **Email / Phone:** `siphosethu@radebegovtech.co.za` | `+27 72 555 0148`
+- **Company / CSD Number:** Radebe GovTech Solutions (Pty) Ltd | `MAAA0948271`
+- **Prepared For:** Sedibeng District Municipality (`RFQ/SED/ICT/2026/048`)
 - **Proposed Next Step:** Approve a 90-day Pilot across 3–5 priority wards and schedule a 30-minute onboarding workshop with Technical Services and Finance.
