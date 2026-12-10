@@ -337,7 +337,36 @@ export default function ExecutiveDashboard({
 
             <div className="divide-y divide-[#F1F5F9]">
               {filteredOrders.length === 0 ? (
-                <div className="py-12 text-center text-sm text-[#64748B]">No jobs match this filter.</div>
+                <div className="py-14 px-6 text-center space-y-3">
+                  <div className="text-sm font-bold text-[#0F172A]">
+                    {workOrders.length === 0 ? 'Ready for Municipal Onboarding' : 'No jobs match this filter.'}
+                  </div>
+                  <p className="text-xs text-[#64748B] max-w-md mx-auto">
+                    {workOrders.length === 0
+                      ? 'Start by registering your wards, CSD contractors, and municipal officials in Admin, then log your first repair job.'
+                      : 'Try selecting "All" above or clearing your search query.'}
+                  </p>
+                  {workOrders.length === 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => onChangeSection?.('ADMIN')}
+                        className="px-4 py-2 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold cursor-pointer"
+                      >
+                        1. Onboard Wards &amp; Contractors
+                      </button>
+                      {canDispatch && (
+                        <button
+                          type="button"
+                          onClick={() => setDispatchModalOpen(true)}
+                          className="px-4 py-2 rounded-[4px] bg-white hover:bg-[#EDF4FA] text-[#003A70] border border-[#DCE3EC] text-xs font-bold cursor-pointer"
+                        >
+                          2. Log First Repair Job
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               ) : (
                 filteredOrders.map((wo) => {
                   const st = SIMPLE_STATUS[wo.status] || { label: wo.status, cls: 'bg-slate-100 text-slate-700' };
@@ -424,6 +453,14 @@ export default function ExecutiveDashboard({
             </button>
           </div>
 
+          {certificates.length === 0 ? (
+            <div className="bg-white border border-[#E2E8F0] rounded-[6px] py-14 px-6 text-center space-y-2">
+              <div className="text-sm font-bold text-[#0F172A]">No Approved Payment Certificates Yet</div>
+              <p className="text-xs text-[#64748B] max-w-md mx-auto">
+                Once a contractor repair passes 20m GPS, AI visual verification, and two-stage MFMA sign-off, its sealed payment certificate appears here ready for EFT export.
+              </p>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {certificates.map((cert) => {
               const isHeld = (cert.retention_status || 'HELD_DEFECTS_PERIOD') === 'HELD_DEFECTS_PERIOD';
@@ -476,6 +513,7 @@ export default function ExecutiveDashboard({
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -487,6 +525,21 @@ export default function ExecutiveDashboard({
             <p className="text-sm text-[#64748B]">Tax standing, trust score, and suspension controls.</p>
           </div>
 
+          {crews.length === 0 ? (
+            <div className="bg-white border border-[#E2E8F0] rounded-[6px] py-14 px-6 text-center space-y-3">
+              <div className="text-sm font-bold text-[#0F172A]">No Contractors Onboarded Yet</div>
+              <p className="text-xs text-[#64748B] max-w-md mx-auto">
+                Add your municipality&apos;s approved CSD contractors in Admin to issue 6-digit Foreman PINs and enable smart auto-dispatch.
+              </p>
+              <button
+                type="button"
+                onClick={() => onChangeSection?.('ADMIN')}
+                className="px-4 py-2 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold cursor-pointer"
+              >
+                Onboard Contractors in Admin
+              </button>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {crews.map((crew) => {
               const isSuspended = crew.status === 'SUSPENDED';
@@ -546,6 +599,7 @@ export default function ExecutiveDashboard({
               );
             })}
           </div>
+          )}
         </div>
       )}
 

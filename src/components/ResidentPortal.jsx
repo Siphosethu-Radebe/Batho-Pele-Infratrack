@@ -45,11 +45,11 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
   // Report Form state
   const [reportForm, setReportForm] = useState({
     category: 'WATER_LEAK',
-    ward_number: 18,
+    ward_number: '',
     street_address: '',
     description: '',
-    resident_name: 'Thandiwe Mokoena',
-    resident_phone: '+27825551029',
+    resident_name: '',
+    resident_phone: '',
     lat: '',
     lng: '',
   });
@@ -108,7 +108,7 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
   const [galleryStatusFilter, setGalleryStatusFilter] = useState('ALL'); // ALL | FIXED_VERIFIED | ACTIVE
 
   // Crowd-QA Dispute / Confirm inline state
-  const [qaName, setQaName] = useState('Sipho Ndlovu (Ward Resident)');
+  const [qaName, setQaName] = useState('');
   const [disputeOpenId, setDisputeOpenId] = useState(null);
   const [disputeComment, setDisputeComment] = useState('');
   const [qaFeedbackBanner, setQaFeedbackBanner] = useState(null);
@@ -368,25 +368,21 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
               {trackLoading ? 'Looking up...' : 'Track Case'}
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-[#6B7280] font-semibold">
-              {myCases.length > 0 ? 'My Cases:' : 'Sample Cases:'}
-            </span>
-            {(myCases.length > 0 ? myCases : ['BP-2026-W31-1001', 'BP-2026-W18-1012']).map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                onClick={() => handleTrackCase(sample)}
-                className={`font-mono text-[10px] font-bold px-2 py-1 border rounded-[2px] cursor-pointer ${
-                  myCases.includes(sample)
-                    ? 'bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border-[#003A70]'
-                    : 'bg-[#F5F7FA] hover:bg-[#EDF4FA] border-[#DCE3EC]'
-                }`}
-              >
-                {sample}
-              </button>
-            ))}
-          </div>
+          {myCases.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[#6B7280] font-semibold">My Cases:</span>
+              {myCases.map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => handleTrackCase(sample)}
+                  className="font-mono text-[10px] font-bold px-2 py-1 border rounded-[2px] cursor-pointer bg-[#EDF4FA] hover:bg-[#DCEBFA] text-[#003A70] border-[#003A70]"
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+          )}
         </form>
 
         {trackError && (

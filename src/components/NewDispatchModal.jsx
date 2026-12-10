@@ -77,6 +77,11 @@ export default function NewDispatchModal({ open, onClose, wards = [], crews = []
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>}
+          {wards.length === 0 && (
+            <div className="p-3 rounded-[4px] bg-[#EDF4FA] border border-[#C8DDF0] text-[#003A70] text-xs font-semibold">
+              No wards registered yet — please add at least one ward under <strong>☰ → Admin, Security &amp; ERP → Wards &amp; Budgets</strong> before logging a repair job.
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

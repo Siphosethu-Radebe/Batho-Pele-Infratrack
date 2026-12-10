@@ -10,6 +10,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "start": "node server/index.js",
+    "init:clean": "node server/seed.js --clean",
     "seed": "node server/seed.js --reset",
     "test": "node --test server/tests/*.test.js"
   },

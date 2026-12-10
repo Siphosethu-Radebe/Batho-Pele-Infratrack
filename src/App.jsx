@@ -249,11 +249,15 @@ export default function App() {
     };
   }, [loadAll]);
 
-  const handleResetDemo = async () => {
+  const handleWipeClean = async () => {
     setDrawerOpen(false);
-    if (!window.confirm('Reset all demo jobs and payments back to the starting state?')) return;
-    await api.resetDemo();
-    await loadAll(false);
+    if (!window.confirm('Clear all jobs, contractors, wards, and certificates back to an empty municipal slate?')) return;
+    try {
+      await api.wipeClean();
+      await loadAll(false);
+    } catch (err) {
+      setError(err.message || 'Could not clear records.');
+    }
   };
 
   const handleSearch = (e) => {
@@ -566,10 +570,10 @@ export default function App() {
               {!effectiveLockout && (
                 <button
                   type="button"
-                  onClick={handleResetDemo}
+                  onClick={handleWipeClean}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[4px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4" /> Reset Demo Data
+                  <RotateCcw className="w-4 h-4" /> Clear All Records
                 </button>
               )}
               {signedInUser && (

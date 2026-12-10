@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { db, UPLOADS_DIR, logAudit, verifyAuditChain } from './db.js';
-import { seedDatabase, buildCouncillorWhatsAppMessage } from './seed.js';
+import { seedDatabase, wipeToCleanSlate, buildCouncillorWhatsAppMessage } from './seed.js';
 import {
   evaluateWorkOrderFraud,
   haversineMeters,
@@ -25,6 +25,7 @@ import {
   authenticateCrewForeman,
   revokeSessionToken,
   updateUserPassword,
+  ensureDefaultUsers,
   listOfficialUsers,
   createOfficialUser,
   updateOfficialUser,
@@ -73,7 +74,10 @@ const __dirname = path.dirname(__filename);
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 
 const secretStatus = assertProductionSecrets();
-seedDatabase({ forceReset: false });
+ensureDefaultUsers();
+if (process.env.SEED_DEMO_DATA === 'true') {
+  seedDatabase({ forceReset: false });
+}
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -2898,6 +2902,16 @@ app.post('/api/admin/backups/verify', requirePermission('canApprovePayment'), (r
   if (!filename) return res.status(400).json({ error: 'filename is required' });
   const verification = verifyEncryptedBackup(filename);
   res.json({ verification });
+});
+
+app.post('/api/admin/wipe-clean', requirePermission('canApprovePayment'), (_req, res) => {
+  if (isProductionLockout()) {
+    return res.status(403).json({
+      error: 'Production Lockout Active: Wiping municipal records is permanently disabled in production.',
+    });
+  }
+  wipeToCleanSlate();
+  res.json({ ok: true, message: 'All records cleared to a clean municipal production slate.' });
 });
 
 app.post('/api/admin/reset-demo', (_req, res) => {

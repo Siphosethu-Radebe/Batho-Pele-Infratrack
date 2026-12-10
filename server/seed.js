@@ -1,4 +1,7 @@
-import { db, logAudit, resetSchema } from './db.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, logAudit, resetSchema, UPLOADS_DIR } from './db.js';
+import { ensureDefaultUsers } from './auth.js';
 import { generateEvidenceSvg } from './photoGen.js';
 import {
   evaluateWorkOrderFraud,
@@ -864,8 +867,42 @@ export function seedDatabase({ forceReset = false } = {}) {
   return true;
 }
 
+export function wipeToCleanSlate() {
+  resetSchema();
+  ensureDefaultUsers();
+
+  // Remove demo sample uploads and test backup archives
+  const backupsDir = path.join(path.dirname(UPLOADS_DIR), 'backups');
+  for (const dir of [UPLOADS_DIR, backupsDir]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir)) {
+      if (file === '.gitkeep') continue;
+      try {
+        fs.rmSync(path.join(dir, file), { force: true, recursive: true });
+      } catch {
+        // ignore locked files
+      }
+    }
+  }
+
+  logAudit({
+    actor: 'System Initializer',
+    actorRole: 'Municipal Platform Setup',
+    action: 'CLEAN_SLATE_INITIALIZED',
+    severity: 'INFO',
+    details: 'Cleared all demo data. Ready for live municipal wards, CSD contractors, officials, and work orders.',
+  });
+
+  return true;
+}
+
 if (process.argv[1] && process.argv[1].endsWith('seed.js')) {
-  const forceReset = process.argv.includes('--reset');
-  seedDatabase({ forceReset });
-  console.log(`Database seeded successfully (reset=${forceReset}).`);
+  if (process.argv.includes('--clean')) {
+    wipeToCleanSlate();
+    console.log('Database wiped to a clean 0-record municipal production slate.');
+  } else {
+    const forceReset = process.argv.includes('--reset');
+    seedDatabase({ forceReset });
+    console.log(`Database seeded successfully (reset=${forceReset}).`);
+  }
 }

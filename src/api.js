@@ -173,6 +173,7 @@ export const api = {
   createEncryptedBackup: () => request('/admin/backup', { method: 'POST' }),
   verifyEncryptedBackup: (filename) =>
     request('/admin/backups/verify', { method: 'POST', body: JSON.stringify({ filename }) }),
+  wipeClean: () => request('/admin/wipe-clean', { method: 'POST' }),
   resetDemo: () => request('/admin/reset-demo', { method: 'POST' }),
   login: (email, password, mfa_code = '') =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, mfa_code }) }),
