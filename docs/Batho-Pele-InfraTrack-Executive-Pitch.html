@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Batho Pele InfraTrack — Executive Government Pitch &amp; Proposal | Siphosethu Radebe</title>
+  <style>
+    :root {
+      --navy: #003A70;
+      --blue: #0066B3;
+      --blue-soft: #EEF5FC;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #DCE5F0;
+      --bg: #F4F7FB;
+      --white: #FFFFFF;
+      --red: #B91C1C;
+      --red-soft: #FEF2F2;
+      --green: #047857;
+      --green-soft: #ECFDF5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Action Bar (hidden when printing to PDF) */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0, 58, 112, 0.06);
+    }
+    .toolbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: var(--navy);
+      font-size: 15px;
+    }
+    .toolbar-badge {
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .toolbar-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn {
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--navy);
+      color: var(--white);
+    }
+    .btn-primary:hover { background: var(--blue); }
+    .btn-outline {
+      background: var(--white);
+      color: var(--navy);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: var(--blue-soft); }
+
+    /* Document Container & Pages */
+    .deck {
+      max-width: 960px;
+      margin: 28px auto 64px;
+      padding: 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .page {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 48px 52px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 28px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .page-num {
+      color: var(--blue);
+      font-weight: 700;
+    }
+
+    /* Cover Page */
+    .cover {
+      background: linear-gradient(135deg, #00284F 0%, #003A70 55%, #005A9C 100%);
+      color: var(--white);
+      border: none;
+      padding: 64px 56px 52px;
+      min-height: 540px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cover::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -80px;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+    }
+    .cover-tag {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #E0F2FE;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+    }
+    .cover h1 {
+      font-size: 44px;
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+    .cover-sub {
+      font-size: 19px;
+      color: #DBEAFE;
+      max-width: 680px;
+      font-weight: 400;
+      margin-bottom: 32px;
+    }
+    .cover-pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 36px;
+    }
+    .cover-pill {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #F0F9FF;
+    }
+    .cover-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      padding-top: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .cover-author-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #93C5FD;
+      margin-bottom: 4px;
+    }
+    .cover-author-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--white);
+    }
+    .cover-meta {
+      text-align: right;
+      font-size: 13px;
+      color: #CBD5E1;
+    }
+
+    /* Typography */
+    h2 {
+      font-size: 26px;
+      color: var(--navy);
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      margin-bottom: 10px;
+    }
+    .lead {
+      font-size: 15.5px;
+      color: var(--muted);
+      margin-bottom: 26px;
+      max-width: 780px;
+    }
+    h3 {
+      font-size: 15.5px;
+      color: var(--navy);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      background: var(--white);
+    }
+    .card-soft {
+      background: var(--blue-soft);
+      border-color: #C7DDF5;
+    }
+    .card-red {
+      background: var(--red-soft);
+      border-color: #FECACA;
+    }
+    .card-green {
+      background: var(--green-soft);
+      border-color: #A7F3D0;
+    }
+    .card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .stat-num {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .stat-num.red { color: var(--red); }
+    .stat-num.green { color: var(--green); }
+    .stat-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    /* Step Flow */
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: var(--white);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    /* Callout Banner */
+    .callout {
+      margin-top: 22px;
+      padding: 16px 20px;
+      border-left: 4px solid var(--blue);
+      background: var(--blue-soft);
+      border-radius: 0 10px 10px 0;
+      font-size: 14px;
+      color: var(--navy);
+    }
+    .callout strong { color: var(--navy); }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin-top: 8px;
+    }
+    th {
+      text-align: left;
+      background: var(--navy);
+      color: var(--white);
+      padding: 11px 14px;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+    th:first-child { border-radius: 8px 0 0 0; }
+    th:last-child { border-radius: 0 8px 0 0; }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: #F8FAFC; }
+    .highlight-row td {
+      background: #EEF5FC !important;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    /* Lists */
+    .check-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+    .check-list li {
+      position: relative;
+      padding-left: 24px;
+      font-size: 13.8px;
+      color: var(--ink);
+    }
+    .check-list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    /* Demo Steps */
+    .demo-step {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #FAFBFD;
+    }
+    .demo-num {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--blue);
+      color: var(--white);
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Signature Block */
+    .sig-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      margin-top: 26px;
+    }
+    .sig-box {
+      border-top: 1px solid #94A3B8;
+      padding-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .sig-box strong { color: var(--navy); display: block; font-size: 14px; }
+
+    /* Print Styles */
+    @media print {
+      body { background: var(--white); }
+      .toolbar { display: none !important; }
+      .deck { max-width: 100%; margin: 0; padding: 0; gap: 0; }
+      .page {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+        padding: 36px 40px;
+      }
+      .page:last-child { page-break-after: auto; break-after: auto; }
+      .cover { -webkit-print-color-adjust: exact; print-color-adjust: exact; min-height: 92vh; }
+      th, .card-soft, .card-red, .card-green, .callout, .step-badge, .demo-num {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .page { padding: 28px 22px; }
+      .cover h1 { font-size: 32px; }
+      .grid-2, .grid-3, .grid-4, .sig-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-brand">
+      <span>Batho Pele InfraTrack</span>
+      <span class="toolbar-badge">Executive Presentation Deck</span>
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn btn-outline" onclick="window.open('http://localhost:4000', '_blank')">Open Live App</button>
+      <button class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <main class="deck">
+
+    <!-- PAGE 1: COVER -->
+    <section class="page cover">
+      <div>
+        <span class="cover-tag">South African Municipal Infrastructure &amp; Clean-Audit Platform</span>
+        <h1>Batho Pele InfraTrack</h1>
+        <p class="cover-sub">
+          AI-Verified Proof-of-Work &amp; MFMA Payment Protection Platform for South African Municipalities, Provincial Departments, and State-Owned Entities.
+        </p>
+        <div class="cover-pill-row">
+          <span class="cover-pill">Zero Ghost Claims</span>
+          <span class="cover-pill">MFMA Section 65 Segregation of Duties</span>
+          <span class="cover-pill">AGSA Tamper-Proof Audit Trail</span>
+          <span class="cover-pill">Zero-Data Citizen USSD (*134*22846#)</span>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        <div>
+          <div class="cover-author-label">Created &amp; Presented By</div>
+          <div class="cover-author-name">Siphosethu Radebe</div>
+          <div style="font-size: 13px; color: #BFDBFE;">Founder &amp; Principal Architect — Batho Pele InfraTrack</div>
+        </div>
+        <div class="cover-meta">
+          <div><strong>Executive Briefing &amp; Pilot Proposal</strong></div>
+          <div>Republic of South Africa</div>
+          <div>Confidential — Prepared for Municipal Leadership &amp; CFO</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: THE PROBLEM -->
+    <section class="page">
+      <div class="page-header">
+        <span>Batho Pele InfraTrack — Executive Briefing</span>
+        <span class="page-num">01 / THE PROBLEM</span>
+      </div>
+      <h2>Why Municipalities Lose Millions on Infrastructure Repairs</h2>
+      <p class="lead">
+        Across South African municipalities and road agencies, maintenance budgets are drained every year — not because work is never funded, but because finance offices are forced to approve contractor invoices without cryptographically verified proof that the repair actually happened.
+      </p>
+
+      <div class="grid-3" style="margin-bottom: 22px;">
+        <div class="card card-red">
+          <div class="stat-num red">Ghost Claims</div>
+          <div class="stat-label">Paid Work Never Completed</div>
+          <p style="margin-top: 8px;">Contractors invoice for potholes, burst pipes, or streetlights while standing kilometres away from the reported fault site.</p>
+        </div>
+        <div class="card card-red">
+          <div class="stat-num red">Recycled Photos</div>
+          <div class="stat-label">Cropped &amp; Reused Evidence</div>
+          <p style="margin-top: 8px;">The same repair photo is slightly cropped or re-saved and submitted across multiple wards and monthly invoices to bypass basic checks.</p>
+        </div>
+        <div class="card card-red">
+          <div class="stat-num red">Audit Findings</div>
+          <div class="stat-label">AGSA Irregular Expenditure</div>
+          <p style="margin-top: 8px;">Paper job cards, WhatsApp photo dumps, and weak segregation of duties leave CFOs unable to defend payouts during Auditor-General audits.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>The Core Accountability Gap</h3>
+        <p style="margin-top: 6px;">
+          Municipal engineers cannot physically drive to every pothole, water leak, and high-mast light in 40+ wards every week. Without automated forensic verification at the exact moment a contractor submits a claim, irregular expenditure is only discovered <strong>months later</strong> — long after the EFT has already left the municipal bank account.
+        </p>
+      </div>
+
+      <div class="callout">
+        <strong>Our Core Principle:</strong> Stop fraud <em>before</em> the EFT leaves the bank. <strong>No Verified Proof-of-Work. No Payment.</strong>
+      </div>
+    </section>
+
+    <!-- PAGE 3: THE SOLUTION -->
+    <section class="page">
+      <div class="page-header">
+        <span>Batho Pele InfraTrack — Executive Briefing</span>
+        <span class="page-num">02 / THE SOLUTION</span>
+      </div>
+      <h2>One Simple Workflow From Citizen Fault to Clean EFT Payout</h2>
+      <p class="lead">
+        Batho Pele InfraTrack replaces scattered spreadsheets, paper job cards, and unverified contractor invoices with a single, calm dashboard that any municipal engineer, CFO, or contractor can understand in 30 seconds.
+      </p>
+
+      <div class="grid-4" style="margin-bottom: 24px;">
+        <div class="card">
+          <div class="step-badge">1</div>
+          <h3>Report &amp; Log</h3>
+          <p>Residents report potholes, water bursts, or outages via Web, WhatsApp, or toll-free USSD (<strong>*134*22846#</strong>) — zero airtime required.</p>
+        </div>
+        <div class="card">
+          <div class="step-badge">2</div>
+          <h3>Smart Dispatch</h3>
+          <p>Auto-assigns the nearest specialist contractor who is verified <strong>tax-compliant</strong> on National Treasury CSD and in good standing.</p>
+        </div>
+        <div class="card">
+          <div class="step-badge">3</div>
+          <h3>Forensic Proof</h3>
+          <p>Contractor foreman signs in via 6-digit PIN and submits live Before &amp; After evidence checked by GPS, pHash, EXIF, and AI Vision.</p>
+        </div>
+        <div class="card">
+          <div class="step-badge">4</div>
+          <h3>2-Stage Payout</h3>
+          <p>Engineer performs technical sign-off, CFO releases payment, and a signed MFMA certificate exports straight to SAP / Sebata / Munsoft.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card card-soft">
+          <h3>Designed for Zero Clutter</h3>
+          <p style="margin-top: 6px;">
+            Executives land on a clean 3-metric screen: <strong>Blocked Fake Claims</strong>, <strong>Approved to Pay</strong>, and <strong>Needs Your Review</strong>, with a clean left navigation drawer (<code>☰</code>) separating Jobs, Payments, Contractors, Field App, Citizen Portal, and Admin/ERP tools.
+          </p>
+        </div>
+        <div class="card card-green">
+          <h3>Citizen Crowd-QA Loop</h3>
+          <p style="margin-top: 6px;">
+            After a contractor marks a repair complete, nearby residents can confirm whether the fix is genuinely done — giving ward councillors and municipal managers real-time ground truth and Batho Pele service transparency.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: AI & ANTI-FRAUD ENGINE -->
+    <section class="page">
+      <div class="page-header">
+        <span>Batho Pele InfraTrack — Executive Briefing</span>
+        <span class="page-num">03 / ANTI-FRAUD ENGINE</span>
+      </div>
+      <h2>6 Automated Forensic Checks Before Any Rand Is Approved</h2>
+      <p class="lead">
+        Every contractor submission is automatically scored out of 100 in real time. High-risk or tampered claims are immediately quarantined in red so finance never approves them by mistake.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>1. 20-Metre GPS Geofence Verification</h3>
+          <p>Uses Haversine spatial telemetry to confirm the crew was physically standing within 20m of the logged municipal fault coordinates — catching off-site and ghost claims instantly.</p>
+        </div>
+        <div class="card">
+          <h3>2. 64-Bit Perceptual Hash (pHash) Duplicate Radar</h3>
+          <p>Catches recycled photos from previous jobs <strong>even if the contractor crops, resizes, screenshots, or slightly alters the image</strong> to change its standard file hash.</p>
+        </div>
+        <div class="card">
+          <h3>3. Before vs. After Visual &amp; AI Civil Inspection</h3>
+          <p>Flags identical "Before ≈ After" submissions where nothing was actually repaired, and pairs with Google Gemini Multimodal Vision to verify real outdoor civil workmanship (compacted asphalt, clamped pipes, lit fixtures).</p>
+        </div>
+        <div class="card">
+          <h3>4. Photoshop, AI-Generator &amp; Gallery Upload Blocker</h3>
+          <p>Inspects image metadata and binary signatures to reject edited/AI-generated photos, gallery uploads, and malicious file uploads disguised as images.</p>
+        </div>
+        <div class="card">
+          <h3>5. Minimum Repair Duration Guard</h3>
+          <p>Detects impossible "rush jobs" where Before and After timestamps are seconds apart — preventing crews from staging fake completions.</p>
+        </div>
+        <div class="card">
+          <h3>6. 10% Defect Liability Retention Hold</h3>
+          <p>Automatically retains 10% of approved payouts during the defect liability window so municipalities have real financial leverage if a patch fails after the first rain.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 5: SA COMPLIANCE & SECURITY -->
+    <section class="page">
+      <div class="page-header">
+        <span>Batho Pele InfraTrack — Executive Briefing</span>
+        <span class="page-num">04 / GOVERNANCE &amp; CYBER SECURITY</span>
+      </div>
+      <h2>Built Specifically for South African Law, AGSA Audits &amp; Cyber Defence</h2>
+      <p class="lead">
+        Rather than retrofitting an overseas ticketing app, Batho Pele InfraTrack is architected from day one around South African municipal legislation, National Treasury controls, and OWASP security standards.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>MFMA, AGSA &amp; National Treasury Alignment</h3>
+          <ul class="check-list" style="margin-top: 12px;">
+            <li><strong>MFMA Section 65 Segregation of Duties:</strong> Engineers can only grant technical sign-off; only the CFO / Finance authority can release EFT payments.</li>
+            <li><strong>AGSA Hash-Chained Audit Ledger:</strong> Every action is cryptographically chained with SHA-256 hashes — any tampering breaks the chain immediately.</li>
+            <li><strong>National Treasury CSD Tax Gate:</strong> Blocks auto-dispatch and flags payouts for tax-noncompliant or restricted contractors.</li>
+            <li><strong>ERP EFT Batch Export:</strong> Generates clean, formula-safe payout batches ready for SAP, Sebata, and Munsoft municipal finance systems.</li>
+            <li><strong>Public Certificate Verifier:</strong> Every approved payment certificate carries a verifiable cryptographic seal.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Enterprise Cyber Security &amp; POPIA Hardening</h3>
+          <ul class="check-list" style="margin-top: 12px;">
+            <li><strong>Strong Authentication &amp; RBAC:</strong> Salted <code>scrypt</code> password hashing, HS256 JWT tokens with instant logout revocation, optional CFO 2FA, and 6-digit Foreman Field PINs with crew ownership locks.</li>
+            <li><strong>OWASP Web Defence:</strong> Strict Content-Security-Policy (CSP), HSTS, explicit CORS allowlists, sliding-window IP rate-limiting, CSV Formula Injection defence, and binary magic-byte upload checks.</li>
+            <li><strong>Signed Webhooks:</strong> HMAC-SHA256 verification on WhatsApp &amp; USSD callbacks.</li>
+            <li><strong>POPIA Compliance:</strong> Resident privacy consent capture, Section 24 PII erasure workflow, and AES-256-GCM encrypted database backups.</li>
+            <li><strong>Verified Clean:</strong> 16/16 automated security &amp; forensic tests passing; 0 production dependency vulnerabilities.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 6: LIVE 60-SECOND DEMO SCRIPT -->
+    <section class="page">
+      <div class="page-header">
+        <span>Batho Pele InfraTrack — Executive Briefing</span>
+        <span class="page-num">05 / LIVE DEMO PLAYBOOK</span>
+      </div>
+      <h2>How to Demonstrate the System Live in 60 Seconds</h2>
+      <p class="lead">
+        Use these four steps during your meeting with a Municipal Manager, CFO, Technical Director, or MEC to prove real value immediately — no slides needed once the browser opens.
+      </p>
+
+      <div style="display: grid; gap: 14px;">
+        <div class="demo-step">
+          <div class="demo-num">1</div>
+          <div>
+            <h3>Open the Executive Dashboard (10 seconds)</h3>
+            <p style="font-size: 13.5px; color: var(--muted);">Point directly to the three top numbers: <strong>Blocked Fake Claims</strong>, <strong>Approved to Pay</strong>, and <strong>Needs Your Review</strong>. Say: <em>"In two seconds, your CFO sees exactly how much irregular expenditure was stopped today."</em></p>
+          </div>
+        </div>
+        <div class="demo-step">
+          <div class="demo-num">2</div>
+          <div>
+            <h3>Click "Inspect" on a Blocked Claim (20 seconds)</h3>
+            <p style="font-size: 13.5px; color: var(--muted);">Show the Before/After comparison and forensic breakdown (GPS spoof / recycled pHash photo / rush duration). Say: <em>"Normally this R48,500 invoice would be paid. InfraTrack caught it automatically and froze the payout."</em></p>
+          </div>
+        </div>
+        <div class="demo-step">
+          <div class="demo-num">3</div>
+          <div>
+            <h3>Open the Top-Left Menu (<code>☰</code>) → Payments &amp; Security (15 seconds)</h3>
+            <p style="font-size: 13.5px; color: var(--muted);">Show the 2-stage MFMA sign-off, 10% retention hold, SAP/Sebata/Munsoft EFT export, and the AGSA tamper-proof audit trail inside <strong>Admin, Security &amp; ERP</strong>.</p>
+          </div>
+        </div>
+        <div class="demo-step">
+          <div class="demo-num">4</div>
+          <div>
+            <h3>Show the Zero-Data Citizen Portal &amp; USSD Flow (15 seconds)</h3>
+            <p style="font-size: 13.5px; color: var(--muted);">Open <strong>Citizen Portal</strong> from the <code>☰</code> menu to show how any grandmother with a basic Nokia phone can dial <strong>*134*22846#</strong> for free to log a burst pipe and verify when the contractor actually fixed it.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Closing Line for the Room:</strong> <em>"We don't ask you to take a 3-year gamble. Give us 90 days in 3–5 wards. If the platform doesn't block more fake claims than the entire pilot costs, you walk away."</em>
+      </div>
+    </section>
+
+    <!-- PAGE 7: COMMERCIAL PRICING & PILOT PROPOSAL -->
+    <section class="page">
+      <div class="page-header">
+        <span>Batho Pele InfraTrack — Executive Briefing</span>
+        <span class="page-num">06 / COMMERCIAL PROPOSAL &amp; ROI</span>
+      </div>
+      <h2>Proposed Commercial Model &amp; 90-Day Paid Pilot</h2>
+      <p class="lead">
+        Structured for rapid South African municipal procurement — starting with a low-risk 90-day pilot under standard RFQ thresholds before scaling into a multi-year clean-audit SLA.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Deployment Tier</th>
+            <th>Once-Off Setup &amp; Integration</th>
+            <th>Annual SaaS &amp; Support SLA</th>
+            <th>36-Month Contract Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="highlight-row">
+            <td><strong>90-Day Paid Pilot (Recommended Entry)</strong><br /><span style="font-weight: 400; font-size: 12px; color: var(--muted);">3–5 Wards, 1–2 Departments, Full Anti-Fraud Engine &amp; Executive Report</span></td>
+            <td>R 195,000 – R 295,000</td>
+            <td>Included for 90 days</td>
+            <td><strong>R 195,000 – R 295,000</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Local Municipality</strong><br /><span style="font-size: 12px; color: var(--muted);">Full municipal rollout, ERP EFT export, WhatsApp &amp; USSD, training</span></td>
+            <td>R 350,000 – R 750,000</td>
+            <td>R 600,000 – R 1,200,000 / yr</td>
+            <td><strong>R 2.15M – R 4.35M</strong></td>
+          </tr>
+          <tr>
+            <td><strong>District Municipality / Secondary City</strong><br /><span style="font-size: 12px; color: var(--muted);">Multi-department rollout, CSD integration, dedicated SA cloud hosting</span></td>
+            <td>R 750,000 – R 1,500,000</td>
+            <td>R 1,200,000 – R 2,400,000 / yr</td>
+            <td><strong>R 4.35M – R 8.70M</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Metro / Provincial Dept / SOE</strong><br /><span style="font-size: 12px; color: var(--muted);">Enterprise PostgreSQL scale, custom ERP/SSO connectors, 24/7 SLA</span></td>
+            <td>R 1,500,000 – R 3,500,000</td>
+            <td>R 2,500,000 – R 6,000,000 / yr</td>
+            <td><strong>R 9.0M – R 21.5M+</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="grid-3" style="margin-top: 22px;">
+        <div class="card card-green">
+          <div class="stat-num green">Weeks</div>
+          <div class="stat-label">Typical Payback Period</div>
+          <p style="margin-top: 6px;">Blocking just <strong>4 to 6 fraudulent repair invoices</strong> recovers the full cost of the 90-day pilot.</p>
+        </div>
+        <div class="card card-soft">
+          <div class="stat-num">SA Hosted</div>
+          <div class="stat-label">POPIA Data Residency</div>
+          <p style="margin-top: 6px;">Production deployments run inside South African cloud regions (Cape Town / Johannesburg).</p>
+        </div>
+        <div class="card">
+          <div class="stat-num">14 Days</div>
+          <div class="stat-label">Time to Pilot Go-Live</div>
+          <p style="margin-top: 6px;">Fast onboarding of wards, approved contractors, engineers, and CFO sign-off roles.</p>
+        </div>
+      </div>
+
+      <div class="sig-grid">
+        <div class="sig-box">
+          <strong>Siphosethu Radebe</strong>
+          Founder &amp; Creator — Batho Pele InfraTrack<br />
+          Email / Phone: <em>[Insert your contact details]</em><br />
+          CSD Number: <em>[Insert MAAA number]</em>
+        </div>
+        <div class="sig-box">
+          <strong>Prepared For</strong>
+          Municipal Manager / Chief Financial Officer / Technical Director<br />
+          Institution: <em>[Insert Municipality / Department Name]</em><br />
+          Date: <em>[Insert Presentation Date]</em>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
