@@ -338,29 +338,39 @@ export default function App() {
               )}
             </div>
 
-            {/* Clean Role Pill / Sign In */}
+            {/* Clean Role Pill + Visible Sign In Button */}
             {effectiveLockout ? (
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#003A70] text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-semibold cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5" />
                 {signedInUser ? signedInUser.name : 'Sign In'}
               </button>
             ) : (
-              <select
-                aria-label="Active Role"
-                value={activeRoleId}
-                onChange={(e) => handleRoleSwitch(e.target.value)}
-                className="rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0066B3] cursor-pointer"
-              >
-                {OFFICIAL_ROLES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.title})
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Active Role"
+                  value={activeRoleId}
+                  onChange={(e) => handleRoleSwitch(e.target.value)}
+                  className="hidden sm:block rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0066B3] cursor-pointer"
+                >
+                  {OFFICIAL_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.title})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setLoginModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-semibold cursor-pointer transition"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  Sign In
+                </button>
+              </div>
             )}
           </div>
         </div>

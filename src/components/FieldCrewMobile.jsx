@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   api,
+  setAuthSession,
   CATEGORY_META,
   STATUS_META,
   FIELD_LANGUAGES,
@@ -73,6 +74,28 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [foremanPin, setForemanPin] = useState(productionLockout ? '' : '202600');
+  const [foremanSession, setForemanSession] = useState(null);
+  const [pinLoading, setPinLoading] = useState(false);
+  const [pinError, setPinError] = useState('');
+
+  const handleForemanLogin = async (e) => {
+    e.preventDefault();
+    if (!selectedCrewId || !foremanPin.trim()) return;
+    setPinLoading(true);
+    setPinError('');
+    try {
+      const res = await api.crewLogin(selectedCrewId, foremanPin.trim());
+      if (res?.token && res?.user) {
+        setAuthSession({ token: res.token, role: 'FIELD_FOREMAN' });
+        setForemanSession(res.user);
+      }
+    } catch (err) {
+      setPinError(err.message || 'Invalid 6-digit Foreman PIN.');
+    } finally {
+      setPinLoading(false);
+    }
+  };
 
   const t = FIELD_LANGUAGES[lang] || FIELD_LANGUAGES.EN;
 
@@ -502,6 +525,55 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
             </div>
           )}
 
+          {/* Foreman 6-Digit PIN Sign-In */}
+          <form onSubmit={handleForemanLogin} className="p-3 rounded-lg bg-[#F0F6FC] border border-[#C8DDF0] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-[#003A70] flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#0066B3]" />
+                Foreman Sign-In (6-Digit PIN)
+              </span>
+              {foremanSession && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                  Signed In
+                </span>
+              )}
+            </div>
+            {foremanSession ? (
+              <div className="flex items-center justify-between text-[11px] text-[#003A70]">
+                <span>
+                  Authenticated as <strong>{foremanSession.name}</strong> ({foremanSession.title})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setForemanSession(null)}
+                  className="text-[#991B1B] font-semibold hover:underline cursor-pointer"
+                >
+                  Switch
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={foremanPin}
+                  onChange={(e) => setForemanPin(e.target.value)}
+                  placeholder="Enter 6-digit PIN (202600)"
+                  className="flex-1 rounded-[4px] border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#0066B3]"
+                />
+                <button
+                  type="submit"
+                  disabled={pinLoading}
+                  className="px-3 py-1.5 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {pinLoading ? 'Signing in...' : 'Sign In'}
+                </button>
+              </div>
+            )}
+            {pinError && <div className="text-[11px] font-semibold text-red-700">{pinError}</div>}
+          </form>
+
           {offlineQueue.length > 0 && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2">
               <div className="text-xs text-amber-900">
@@ -564,16 +636,15 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
         </div>
       </div>
 
-      {/* Right Side: Rugged Field Mobile Frame */}
+      {/* Right Side: Clean Responsive Proof-of-Work Panel (Full-width on Laptop & Mobile) */}
       <div className="lg:col-span-7">
-        <div className="bg-[#0F172A] rounded-[24px] p-2.5 shadow-xl border-4 border-[#333633] max-w-md mx-auto">
-          <div className="bg-[#F5F7FA] rounded-[18px] overflow-hidden min-h-[640px] flex flex-col">
-            {/* Official SA Government Field Header */}
-            <div className="bg-[#003A70] text-white px-4 py-3.5 border-b-4 border-[#003A70]">
-              <div className="flex items-center justify-between text-[10px] text-[#003A70] font-mono mb-1.5">
-                <span>20m GEOFENCE • LIVE CAM ONLY</span>
-                <span>{offlineMode ? 'OFFLINE MODE' : 'PWA READY'}</span>
-              </div>
+        <div className="bg-white rounded-[4px] border border-[#DCE3EC] shadow-xs overflow-hidden flex flex-col">
+          {/* Official SA Government Field Header */}
+          <div className="bg-[#003A70] text-white px-5 py-4 border-b border-[#00284E]">
+            <div className="flex items-center justify-between text-[10px] text-[#93C5FD] font-mono mb-1.5">
+              <span>20m GEOFENCE • LIVE CAMERA VERIFIED</span>
+              <span>{offlineMode ? 'OFFLINE MODE' : 'ONLINE'}</span>
+            </div>
               {activeOrder ? (
                 <div>
                   <div className="flex items-center justify-between">
@@ -999,7 +1070,6 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
                 )}
               </form>
             )}
-          </div>
         </div>
       </div>
     </div>
