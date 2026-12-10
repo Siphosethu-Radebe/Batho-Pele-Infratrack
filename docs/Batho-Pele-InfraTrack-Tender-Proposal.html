@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Batho Pele InfraTrack — Formal Government Tender Technical Proposal</title>
+  <style>
+    :root {
+      --navy: #003A70;
+      --blue: #0066B3;
+      --blue-tint: #F0F6FC;
+      --ink: #111827;
+      --muted: #4B5563;
+      --border: #D1DBE6;
+      --bg: #EEF2F6;
+      --white: #FFFFFF;
+      --green: #065F46;
+      --green-bg: #ECFDF5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Calibri, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.62;
+    }
+
+    /* Sticky Print Bar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    }
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .tag {
+      background: var(--blue-tint);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .btn {
+      background: var(--navy);
+      color: var(--white);
+      border: none;
+      padding: 9px 18px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--blue); }
+
+    /* A4 Document Wrapper */
+    .document {
+      max-width: 880px;
+      margin: 28px auto 64px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .sheet {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 48px 54px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+
+    /* Running Header */
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--navy);
+      padding-bottom: 10px;
+      margin-bottom: 26px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--navy);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .doc-header span.right { color: var(--muted); font-weight: 600; }
+
+    /* Formal Cover Sheet */
+    .cover {
+      border-top: 10px solid var(--navy);
+      min-height: 980px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cover-top-badge {
+      display: inline-block;
+      border: 1.5px solid var(--navy);
+      color: var(--navy);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      margin-bottom: 26px;
+    }
+    .cover h1 {
+      font-size: 36px;
+      line-height: 1.18;
+      color: var(--navy);
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+    .cover-subtitle {
+      font-size: 17px;
+      color: var(--muted);
+      margin-bottom: 34px;
+      max-width: 680px;
+    }
+    .cover-divider {
+      width: 84px;
+      height: 5px;
+      background: var(--blue);
+      margin-bottom: 32px;
+    }
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 13.5px;
+    }
+    .meta-table td {
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+    }
+    .meta-table td.label {
+      width: 34%;
+      background: var(--blue-tint);
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .cover-bottom {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Headings & Text */
+    h2 {
+      font-size: 20px;
+      color: var(--navy);
+      font-weight: 800;
+      border-bottom: 1.5px solid var(--border);
+      padding-bottom: 6px;
+      margin: 0 0 14px 0;
+    }
+    h3 {
+      font-size: 15px;
+      color: var(--blue);
+      font-weight: 700;
+      margin: 18px 0 6px 0;
+    }
+    p { margin-bottom: 11px; color: var(--ink); }
+    ul, ol { margin: 8px 0 14px 22px; }
+    li { margin-bottom: 6px; }
+
+    /* Callout Box */
+    .box {
+      background: var(--blue-tint);
+      border-left: 4px solid var(--navy);
+      padding: 14px 18px;
+      margin: 16px 0;
+      border-radius: 0 6px 6px 0;
+    }
+    .box strong { color: var(--navy); }
+
+    .box-green {
+      background: var(--green-bg);
+      border-left: 4px solid var(--green);
+      padding: 14px 18px;
+      margin: 16px 0;
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* Tables */
+    table.std {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 13px;
+    }
+    table.std th {
+      background: var(--navy);
+      color: var(--white);
+      text-align: left;
+      padding: 9px 12px;
+      font-weight: 700;
+      border: 1px solid var(--navy);
+    }
+    table.std td {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+    table.std tr:nth-child(even) td { background: #F9FBFD; }
+
+    /* TOC */
+    .toc {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .toc li {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dotted #CBD5E1;
+      padding: 8px 0;
+      font-weight: 600;
+      color: var(--navy);
+    }
+    .toc li span.sec { color: var(--blue); margin-right: 10px; }
+    .toc li span.pg { color: var(--muted); font-weight: 500; }
+
+    /* Sign-off */
+    .sig-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      margin-top: 26px;
+    }
+    .sig-card {
+      border: 1px solid var(--border);
+      padding: 18px;
+      border-radius: 6px;
+      background: #FAFBFD;
+    }
+    .sig-line {
+      height: 44px;
+      border-bottom: 1px solid #64748B;
+      margin-bottom: 8px;
+    }
+
+    @media print {
+      @page { size: A4 portrait; margin: 14mm 14mm; }
+      body { background: var(--white); font-size: 12.5px; }
+      .toolbar { display: none !important; }
+      .document { max-width: 100%; margin: 0; padding: 0; gap: 0; }
+      .sheet {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet:last-child { page-break-after: auto; break-after: auto; }
+      .cover { min-height: 255mm; padding-top: 10mm; border-top: 8px solid var(--navy); }
+      table.std th, .meta-table td.label, .box, .box-green {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <span>Batho Pele InfraTrack</span>
+      <span class="tag">Formal Tender Technical Proposal</span>
+    </div>
+    <button class="btn" onclick="window.print()">Print / Save Tender PDF (A4)</button>
+  </div>
+
+  <main class="document">
+
+    <!-- PAGE 1: OFFICIAL COVER PAGE -->
+    <section class="sheet cover">
+      <div>
+        <div class="cover-top-badge">Formal Tender Submission — Technical &amp; Functional Proposal</div>
+        <h1>BATHO PELE INFRATRACK</h1>
+        <div class="cover-divider"></div>
+        <p class="cover-subtitle">
+          AI-Verified Municipal Infrastructure Maintenance, Anti-Fraud Proof-of-Work &amp; MFMA Payment Governance Platform for South African Public Sector Entities
+        </p>
+
+        <table class="meta-table">
+          <tr>
+            <td class="label">Tender / Bid Reference Number</td>
+            <td><em>[Insert Official Tender / RFQ / RFB Number]</em></td>
+          </tr>
+          <tr>
+            <td class="label">Submitted To (Organ of State)</td>
+            <td><em>[Insert Municipality / Provincial Department / SOE Name]</em></td>
+          </tr>
+          <tr>
+            <td class="label">Solution Name</td>
+            <td><strong>Batho Pele InfraTrack (v1.0 Production Architecture)</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Bidder / Legal Entity Name</td>
+            <td><em>[Insert Registered (Pty) Ltd Name]</em></td>
+          </tr>
+          <tr>
+            <td class="label">Principal Architect &amp; Founder</td>
+            <td><strong>Siphosethu Radebe</strong></td>
+          </tr>
+          <tr>
+            <td class="label">National Treasury CSD Number</td>
+            <td><em>[Insert MAAA Number]</em></td>
+          </tr>
+          <tr>
+            <td class="label">SARS Tax Compliance Pin</td>
+            <td><em>[Insert Tax Pin / Good Standing Reference]</em></td>
+          </tr>
+          <tr>
+            <td class="label">B-BBEE Status Level</td>
+            <td><em>[Insert Level — e.g. Level 1 EME Sworn Affidavit]</em></td>
+          </tr>
+          <tr>
+            <td class="label">Contact Details</td>
+            <td><em>[Insert Email Address &amp; Cellphone Number]</em></td>
+          </tr>
+          <tr>
+            <td class="label">Submission Date &amp; Validity</td>
+            <td><em>[Insert Date]</em> &nbsp;|&nbsp; Proposal Valid for 90 / 120 Days</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cover-bottom">
+        <span>CONFIDENTIAL — TENDER EVALUATION USE ONLY</span>
+        <span>REPUBLIC OF SOUTH AFRICA &nbsp;|&nbsp; MFMA / PFMA / POPIA ALIGNED</span>
+      </div>
+    </section>
+
+    <!-- PAGE 2: TABLE OF CONTENTS & SECTION 1 -->
+    <section class="sheet">
+      <div class="doc-header">
+        <span>Batho Pele InfraTrack — Technical Tender Proposal</span>
+        <span class="right">Page 2</span>
+      </div>
+
+      <h2>Table of Contents</h2>
+      <ul class="toc" style="margin-bottom: 28px;">
+        <li><span><span class="sec">1.0</span> Executive Summary &amp; About Batho Pele InfraTrack</span><span class="pg">Section 1</span></li>
+        <li><span><span class="sec">2.0</span> Problem Statement &amp; Strategic Public Sector Need</span><span class="pg">Section 2</span></li>
+        <li><span><span class="sec">3.0</span> What Batho Pele InfraTrack Does (Full Functional Specification)</span><span class="pg">Section 3</span></li>
+        <li><span><span class="sec">4.0</span> Quantifiable Benefits to the Municipality &amp; Citizens</span><span class="pg">Section 4</span></li>
+        <li><span><span class="sec">5.0</span> Alignment with the Eight Batho Pele Principles &amp; Legislation</span><span class="pg">Section 5</span></li>
+        <li><span><span class="sec">6.0</span> Technical Architecture, Cyber Security &amp; POPIA Compliance</span><span class="pg">Section 6</span></li>
+        <li><span><span class="sec">7.0</span> Implementation Plan, Training &amp; SLA Support Model</span><span class="pg">Section 7</span></li>
+        <li><span><span class="sec">8.0</span> Indicative Pricing Schedule (ZAR) &amp; Returnable Documents Checklist</span><span class="pg">Section 8</span></li>
+        <li><span><span class="sec">9.0</span> Formal Bidder Declaration &amp; Authorised Sign-Off</span><span class="pg">Section 9</span></li>
+      </ul>
+
+      <h2>1.0 Executive Summary &amp; What Batho Pele InfraTrack Is About</h2>
+      <p>
+        <strong>Batho Pele InfraTrack</strong> is a South African-built digital infrastructure governance and payment-verification platform engineered specifically for municipalities, provincial public works departments, road agencies, and water utilities. Its central purpose is simple and decisive: <strong>to ensure that every Rand of public maintenance funding pays only for genuine, physically verified infrastructure repairs — never for ghost claims, recycled invoices, or substandard workmanship.</strong>
+      </p>
+      <p>
+        Built around the South African Constitution's <em>Batho Pele</em> ("People First") service delivery framework, the <strong>Municipal Finance Management Act (MFMA, Act 56 of 2003)</strong>, the <strong>Protection of Personal Information Act (POPIA, Act 4 of 2013)</strong>, and <strong>Auditor-General of South Africa (AGSA)</strong> clean-audit requirements, Batho Pele InfraTrack unifies citizens, field contractors, municipal engineers, and finance officials in one transparent, tamper-proof digital ecosystem.
+      </p>
+
+      <div class="box">
+        <strong>Core Mandate of the Platform:</strong> <em>"No Verified Proof-of-Work. No Payment."</em> Before a single Rand leaves the municipal bank account, Batho Pele InfraTrack independently verifies <strong>where</strong> the contractor stood (within 20 metres), <strong>what</strong> they repaired (Before vs. After visual and AI inspection), <strong>whether</strong> the photo was recycled or edited, <strong>how long</strong> the work took, and <strong>whether</strong> the contractor is tax-compliant on the National Treasury CSD.
+      </div>
+
+      <h2>2.0 Problem Statement: Why Current Municipal Maintenance Fails</h2>
+      <p>
+        Across South Africa, organs of state spend billions of Rands annually repairing potholes, burst water mains, sewer blockages, and streetlights. Despite significant budgets, service delivery backlogs persist and AGSA reports repeatedly flag irregular, fruitless, and wasteful expenditure caused by five systemic gaps:
+      </p>
+      <ol>
+        <li><strong>Unverified Ghost Claims:</strong> Contractors submit invoices for repairs that were never performed or performed at unrelated locations because finance offices lack real-time GPS verification.</li>
+        <li><strong>Recycled &amp; Manipulated Evidence Photos:</strong> Fraudulent actors reuse previous completion photos — cropping, resizing, or screenshotting images to bypass basic file checks and bill the state multiple times for the same work.</li>
+        <li><strong>Weak Segregation of Duties:</strong> Manual paper job cards and email approvals create loopholes where single officials can initiate, approve, and process contractor payments in breach of MFMA Section 65.</li>
+        <li><strong>Zero Citizen Feedback Loop:</strong> Residents report faults with no reference visibility and have no way to verify whether a closed ticket was genuinely fixed on the ground.</li>
+        <li><strong>Audit Trail Fragmentation:</strong> During annual AGSA audits, technical departments struggle to assemble verifiable photo evidence, timestamps, CSD tax checks, and approval trails linked to each EFT batch.</li>
+      </ol>
+    </section>
+
+    <!-- PAGE 3: SECTION 3 - WHAT IT DOES -->
+    <section class="sheet">
+      <div class="doc-header">
+        <span>Batho Pele InfraTrack — Technical Tender Proposal</span>
+        <span class="right">Page 3</span>
+      </div>
+
+      <h2>3.0 What Batho Pele InfraTrack Does (Full Functional Specification)</h2>
+      <p>
+        Batho Pele InfraTrack manages the complete end-to-end lifecycle of every municipal infrastructure repair — from the moment a citizen reports a fault to the moment a verified EFT payment batch is exported to the municipal financial ERP.
+      </p>
+
+      <h3>3.1 Multi-Channel Citizen Fault Reporting &amp; Crowd-QA (Zero-Data Inclusive)</h3>
+      <ul>
+        <li><strong>Toll-Free USSD Gateway (<code>*134*22846#</code>):</strong> Enables any resident with a basic feature phone and zero mobile data or airtime to log faults, receive a tracking case number, and confirm completed repairs.</li>
+        <li><strong>WhatsApp Bot &amp; Web Citizen Portal:</strong> Allows smartphone users to submit fault locations, categories (Roads/Potholes, Water/Pipes, Electricity/Streetlights, Sanitation), and photos with explicit POPIA consent.</li>
+        <li><strong>Community Crowd-QA Verification:</strong> When a contractor marks a repair complete, nearby citizens can confirm whether the issue is genuinely resolved — providing independent ground-truth validation before final payment release.</li>
+      </ul>
+
+      <h3>3.2 Intelligent Tax-Compliant Contractor Dispatch</h3>
+      <ul>
+        <li><strong>National Treasury CSD Integration:</strong> Automatically verifies contractor tax compliance status and restricted-supplier status before work is dispatched or paid.</li>
+        <li><strong>Smart Geo-Routing Auto-Dispatcher:</strong> Automatically selects the nearest active, non-suspended, tax-compliant specialist contractor based on fault category and ward location, eliminating favouritism and dispatch delays.</li>
+      </ul>
+
+      <h3>3.3 Secured Contractor Field Application</h3>
+      <ul>
+        <li><strong>6-Digit Foreman PIN Authentication &amp; Crew Ownership Lock:</strong> Each contractor crew authenticates with a unique PIN and can only upload evidence for work orders formally assigned to their company.</li>
+        <li><strong>Live Before &amp; After Capture:</strong> Captures live GPS telemetry, timestamps, and photographic proof directly from the job site while blocking stale gallery uploads.</li>
+      </ul>
+
+      <h3>3.4 Automated 6-Layer AI &amp; Forensic Proof-of-Work Verification Engine</h3>
+      <p>Every submitted contractor claim is automatically scored out of 100 in real time against six independent forensic controls:</p>
+      <table class="std">
+        <thead>
+          <tr>
+            <th style="width: 28%;">Forensic Control</th>
+            <th>How It Works &amp; Fraud Prevented</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. 20m GPS Geofence (Haversine)</strong></td>
+            <td>Measures exact distance between crew coordinates and reported fault location. Claims submitted outside the 20-metre threshold are automatically flagged and quarantined.</td>
+          </tr>
+          <tr>
+            <td><strong>2. 64-Bit Perceptual Hash (pHash) Radar</strong></td>
+            <td>Generates a visual fingerprint of every uploaded image and compares it across historical claims. Detects recycled photos <strong>even when cropped, resized, or re-saved</strong> to alter the SHA-256 hash.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Before vs. After Visual &amp; AI Civil Inspection</strong></td>
+            <td>Measures visual scene difference to catch identical "Before ≈ After" fakes, paired with Google Gemini Multimodal Vision AI to semantically verify physical civil workmanship (e.g. compacted asphalt, clamped pipe, restored luminaire).</td>
+          </tr>
+          <tr>
+            <td><strong>4. EXIF, Photoshop &amp; Binary Magic-Byte Guard</strong></td>
+            <td>Inspects file headers and metadata to detect Photoshop/AI editing software, reject gallery uploads, and block disguised non-image or SVG script files.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Minimum Repair Duration Guard</strong></td>
+            <td>Enforces realistic elapsed time between Before and After evidence to block staged "rush jobs" submitted seconds apart.</td>
+          </tr>
+          <tr>
+            <td><strong>6. Automatic Quarantine &amp; Contractor Appeals</strong></td>
+            <td>Suspicious claims are immediately blocked in red on the Executive Dashboard. Contractors retain a structured, auditable appeal workflow where genuine edge cases can be reviewed with documented justification.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>3.5 Two-Stage MFMA Sign-Off, 10% Retention &amp; Municipal ERP Export</h3>
+      <ul>
+        <li><strong>Strict MFMA Section 65 Segregation of Duties:</strong> Technical Engineers can only perform <em>Technical Sign-Off</em>; only the CFO / Finance Authority can execute <em>Financial Release</em>. Neither role can bypass the other.</li>
+        <li><strong>10% Defect Liability Retention Hold:</strong> Automatically retains 10% of approved payouts during the defect liability warranty period, released only once durability is confirmed.</li>
+        <li><strong>ERP EFT Batch Gatekeeper:</strong> Generates clean, CSV-formula-safe payment batches ready for <strong>SAP, Sebata, and Munsoft</strong> financial systems, alongside cryptographically signed MFMA Payment Certificates verifiable via a public seal checker.</li>
+        <li><strong>AGSA Hash-Chained Audit Ledger:</strong> Every decision, override, and payout is written to a SHA-256 hash-chained ledger that immediately detects any post-hoc database tampering.</li>
+      </ul>
+    </section>
+
+    <!-- PAGE 4: SECTION 4 & 5 - BENEFITS & BATHO PELE ALIGNMENT -->
+    <section class="sheet">
+      <div class="doc-header">
+        <span>Batho Pele InfraTrack — Technical Tender Proposal</span>
+        <span class="right">Page 4</span>
+      </div>
+
+      <h2>4.0 Key Benefits to the Municipality, Department &amp; Citizens</h2>
+      <p>
+        Deploying Batho Pele InfraTrack delivers immediate, measurable financial, governance, operational, and community benefits across the organ of state:
+      </p>
+
+      <table class="std">
+        <thead>
+          <tr>
+            <th style="width: 24%;">Benefit Category</th>
+            <th>Concrete Impact &amp; Value Delivered</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Immediate Financial Savings &amp; Fraud Prevention</strong></td>
+            <td>Blocks ghost repairs, duplicate invoices, and recycled photos <em>before</em> payment is released. Stopping just 4–6 fraudulent maintenance claims typically recovers the entire cost of an initial municipal pilot, saving millions of Rands annually.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Clean Audit Readiness (AGSA &amp; MFMA)</strong></td>
+            <td>Produces a complete, tamper-proof digital evidence dossier for every Rand spent — linking citizen report, CSD tax check, GPS-verified Before/After photos, AI score, Engineer sign-off, CFO approval, and EFT batch in a SHA-256 hash-chained audit trail.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Higher Quality Infrastructure Repairs</strong></td>
+            <td>Because contractors know every repair is verified by AI, checked by residents, and subject to a 10% defect liability hold, shoddy "band-aid" patching drops sharply and road/water repairs last significantly longer.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Restored Public Trust &amp; Batho Pele Service Delivery</strong></td>
+            <td>Citizens in both urban suburbs and rural townships can log faults for free (via <code>*134*22846#</code> USSD), track progress transparently, and confirm when repairs are actually completed in their ward.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Faster Engineering &amp; Finance Productivity</strong></td>
+            <td>Replaces manual paper job cards and physical site inspections of every minor fault with a clean, calm dashboard showing only <em>Blocked Claims</em>, <em>Needs Review</em>, and <em>Approved to Pay</em> — cutting invoice verification cycles from weeks to minutes.</td>
+          </tr>
+          <tr>
+            <td><strong>6. Fair &amp; Compliant Supply Chain Management</strong></td>
+            <td>Auto-dispatch based on geography, specialty, and live National Treasury CSD tax compliance prevents work from flowing to tax-defaulting or suspended contractors and removes human bias in task allocation.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>5.0 Direct Alignment with the Eight Batho Pele Principles</h2>
+      <p>
+        Batho Pele InfraTrack operationalises all eight South African <em>Batho Pele</em> service delivery principles directly inside its software architecture:
+      </p>
+      <table class="std">
+        <thead>
+          <tr>
+            <th style="width: 26%;">Batho Pele Principle</th>
+            <th>How Batho Pele InfraTrack Delivers It</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Consultation</strong></td>
+            <td>Residents directly report local infrastructure priorities and validate completed repairs through Crowd-QA verdicts.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Service Standards</strong></td>
+            <td>Enforces objective repair timelines, minimum work windows, GPS accuracy, and defect-liability warranty periods.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Access</strong></td>
+            <td>Zero-data toll-free USSD (<code>*134*22846#</code>), WhatsApp, and Web portals ensure equal access across rural and urban wards.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Courtesy</strong></td>
+            <td>Automated, clear status updates and case reference numbers replace silent, unacknowledged citizen complaints.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Information</strong></td>
+            <td>Public certificate verification, live repair status tracking, and executive municipal map visibility provide open data.</td>
+          </tr>
+          <tr>
+            <td><strong>6. Openness &amp; Transparency</strong></td>
+            <td>Tamper-proof AGSA hash-chained audit trail and clear ward-level reporting show exactly where public money goes.</td>
+          </tr>
+          <tr>
+            <td><strong>7. Redress</strong></td>
+            <td>Failed or citizen-disputed repairs trigger automatic re-inspection, quarantine, and retention withholding before payout.</td>
+          </tr>
+          <tr>
+            <td><strong>8. Value for Money</strong></td>
+            <td>Eliminates ghost claims and duplicate billing so every municipal Rand produces verified, durable public infrastructure.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- PAGE 5: SECTION 6 - ARCHITECTURE, SECURITY & POPIA -->
+    <section class="sheet">
+      <div class="doc-header">
+        <span>Batho Pele InfraTrack — Technical Tender Proposal</span>
+        <span class="right">Page 5</span>
+      </div>
+
+      <h2>6.0 Technical Architecture, Cyber Security &amp; POPIA Compliance</h2>
+      <p>
+        Government digital systems are high-value targets for both external attackers and insider fraud. Batho Pele InfraTrack is engineered with a defence-in-depth cyber security posture aligned with <strong>OWASP Top 10</strong>, <strong>SITA security guidelines</strong>, and <strong>POPIA</strong>.
+      </p>
+
+      <h3>6.1 Technology Stack &amp; Scalability</h3>
+      <ul>
+        <li><strong>Frontend:</strong> Modern React + Vite web application designed for ultra-fast loading, low bandwidth consumption, and zero-clutter usability on desktop, tablet, and field smartphones.</li>
+        <li><strong>Backend API:</strong> Node.js / Express REST &amp; real-time Server-Sent Events (SSE) architecture with modular integration adapters for National Treasury CSD, WhatsApp Cloud API, SA Carrier USSD/SMS gateways, Google Gemini Vision AI, S3/R2 Object Storage, and Municipal ERP EFT batch exports (SAP, Sebata, Munsoft).</li>
+        <li><strong>Database &amp; Hosting:</strong> Supports rapid single-municipality pilot deployment as well as scalable enterprise PostgreSQL clusters hosted within <strong>South African cloud data centres (AWS Cape Town <code>af-south-1</code> or Azure South Africa North)</strong> to guarantee POPIA data sovereignty.</li>
+      </ul>
+
+      <h3>6.2 Cyber Security &amp; POPIA Compliance Matrix</h3>
+      <table class="std">
+        <thead>
+          <tr>
+            <th style="width: 30%;">Security / Compliance Domain</th>
+            <th>Implemented Technical Control</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Identity, Access &amp; RBAC</strong></td>
+            <td>Database-backed salted <code>scrypt</code> password hashing, HS256 JWT tokens with instant <code>jti</code> logout revocation, optional 6-digit CFO Two-Factor Authentication (MFA), production lockout mode, and 6-digit Foreman PINs with crew ownership locking.</td>
+          </tr>
+          <tr>
+            <td><strong>Web &amp; API Hardening</strong></td>
+            <td>Strict Content-Security-Policy (CSP), HTTP Strict Transport Security (HSTS), explicit <code>ALLOWED_ORIGINS</code> CORS allowlisting, sliding-window IP rate-limiting (HTTP 429 lockout against brute force and spam), and OWASP CSV Formula Injection defence.</td>
+          </tr>
+          <tr>
+            <td><strong>Upload &amp; Webhook Security</strong></td>
+            <td>Binary magic-byte verification blocking disguised executables and SVG Stored-XSS payloads; sandboxed upload headers; HMAC-SHA256 cryptographic signature validation on WhatsApp and USSD webhooks.</td>
+          </tr>
+          <tr>
+            <td><strong>POPIA Data Protection</strong></td>
+            <td>Explicit resident consent capture on all public intake channels, built-in POPIA Section 24 PII erasure workflow (preserving financial audit integrity while anonymising personal data), and AES-256-GCM authenticated encrypted database backups.</td>
+          </tr>
+          <tr>
+            <td><strong>Quality &amp; Vulnerability Verification</strong></td>
+            <td>16/16 automated forensic, RBAC, cryptographic ledger, and OWASP security tests passing; 0 known production dependency vulnerabilities verified via <code>npm audit --omit=dev</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>7.0 Implementation Methodology, Training &amp; SLA Support</h2>
+      <p>
+        We recommend a structured, low-risk phased rollout so the municipality sees measurable fraud savings within the very first 30 days:
+      </p>
+      <table class="std">
+        <thead>
+          <tr>
+            <th style="width: 18%;">Phase</th>
+            <th style="width: 18%;">Timeline</th>
+            <th>Key Deliverables</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Phase 1: Setup &amp; Discovery</strong></td>
+            <td>Days 1 – 14</td>
+            <td>SA cloud provisioning, municipal branding, ward &amp; budget import, approved contractor onboarding, Engineer/CFO RBAC setup, and ERP EFT template mapping (SAP/Sebata/Munsoft).</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 2: Controlled Ward Pilot</strong></td>
+            <td>Days 15 – 45</td>
+            <td>Live operation across 3–5 priority wards, contractor foreman mobile onboarding, USSD/WhatsApp intake activation, and weekly forensic savings reports to the CFO and Technical Director.</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 3: Full Rollout &amp; Training</strong></td>
+            <td>Days 46 – 90</td>
+            <td>Expansion across all municipal wards and departments, formal hands-on training workshops for Engineers, SCM, Finance, Ward Councillors, and Contractors, plus skills transfer to municipal IT staff.</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 4: SLA Support &amp; Audits</strong></td>
+            <td>Ongoing (12–36 Months)</td>
+            <td>99.5%+ uptime SLA, encrypted automated daily backups, quarterly security patching, helpdesk support, and AGSA audit-pack preparation support.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- PAGE 6: SECTION 8 & 9 - PRICING, RETURNABLES & SIGN-OFF -->
+    <section class="sheet">
+      <div class="doc-header">
+        <span>Batho Pele InfraTrack — Technical Tender Proposal</span>
+        <span class="right">Page 6</span>
+      </div>
+
+      <h2>8.0 Indicative Commercial Pricing Schedule (ZAR)</h2>
+      <p>
+        Pricing is structured as a transparent Software-as-a-Service (SaaS) license plus once-off implementation, allowing the municipality to scale predictably while retaining full compliance with MFMA procurement frameworks. <em>All figures are indicative and tailored to final tender Scope of Work (SOW).</em>
+      </p>
+
+      <table class="std">
+        <thead>
+          <tr>
+            <th>Deployment Option</th>
+            <th>Once-Off Setup, ERP Mapping &amp; Training (Excl. VAT)</th>
+            <th>Annual SaaS License, SA Hosting &amp; SLA (Excl. VAT)</th>
+            <th>36-Month Total Contract Value (Excl. VAT)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Option A: 90-Day Paid Pilot (RFQ Entry)</strong><br /><span style="font-size: 11.5px; color: var(--muted);">3–5 Wards, full anti-fraud engine, executive ROI report</span></td>
+            <td>R 195,000 – R 295,000</td>
+            <td>Included (90 Days)</td>
+            <td><strong>R 195,000 – R 295,000</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Option B: Local Municipality</strong><br /><span style="font-size: 11.5px; color: var(--muted);">All wards, ERP EFT export, WhatsApp/USSD, training</span></td>
+            <td>R 350,000 – R 750,000</td>
+            <td>R 600,000 – R 1,200,000 / yr</td>
+            <td><strong>R 2,150,000 – R 4,350,000</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Option C: District / Secondary City</strong><br /><span style="font-size: 11.5px; color: var(--muted);">Multi-department, CSD live sync, dedicated SA cloud</span></td>
+            <td>R 750,000 – R 1,500,000</td>
+            <td>R 1,200,000 – R 2,400,000 / yr</td>
+            <td><strong>R 4,350,000 – R 8,700,000</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Option D: Metro / Provincial Dept / SOE</strong><br /><span style="font-size: 11.5px; color: var(--muted);">Enterprise PostgreSQL scale, SSO/Entra ID, 24/7 SLA</span></td>
+            <td>R 1,500,000 – R 3,500,000</td>
+            <td>R 2,500,000 – R 6,000,000 / yr</td>
+            <td><strong>R 9,000,000 – R 21,500,000+</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size: 12px; color: var(--muted);">
+        * Note: Value-Added Tax (15% VAT) applies where the bidding entity is VAT-registered. Carrier SMS/USSD short-code pass-through charges and third-party AI API usage can be bundled into the SLA or billed at cost.
+      </p>
+
+      <div class="box-green">
+        <strong>Standard SA Government Returnable Documents Checklist (Attach to This Proposal):</strong>
+        <ul style="margin-top: 6px; margin-bottom: 0;">
+          <li>Completed Official Bid Forms: <strong>MBD 1 / SBD 1</strong> (Invitation to Bid), <strong>MBD 4 / SBD 4</strong> (Declaration of Interest), <strong>MBD 6.1 / SBD 6.1</strong> (Preference Points / Specific Goals), <strong>MBD 8 &amp; 9</strong> (SCM Practices).</li>
+          <li>CIPC Company Registration Certificate (COR14.3) &amp; Certified Director ID Copies.</li>
+          <li>National Treasury <strong>Central Supplier Database (CSD)</strong> Full Registration Report (compliant status).</li>
+          <li>Valid <strong>SARS Tax Compliance Status (TCS) Pin</strong> &amp; Valid <strong>B-BBEE Certificate / EME Sworn Affidavit</strong>.</li>
+          <li>Proof of Municipal Rates &amp; Taxes / Lease Agreement (not older than 3 months).</li>
+        </ul>
+      </div>
+
+      <h2>9.0 Formal Bidder Declaration &amp; Authorised Sign-Off</h2>
+      <p>
+        I, the undersigned, being duly authorised to sign on behalf of the bidding entity, hereby certify that the technical specifications, capabilities, security controls, and commitments set out in this proposal accurately represent <strong>Batho Pele InfraTrack</strong>, and that a live working demonstration of the complete platform is available immediately upon request by the Bid Evaluation Committee.
+      </p>
+
+      <div class="sig-grid">
+        <div class="sig-card">
+          <div class="sig-line"></div>
+          <strong>Siphosethu Radebe</strong><br />
+          Founder &amp; Principal Architect — Batho Pele InfraTrack<br />
+          Capacity: Authorised Representative<br />
+          Date: <em>___________________________</em>
+        </div>
+        <div class="sig-card">
+          <div class="sig-line"></div>
+          <strong>Company Stamp / Witness</strong><br />
+          Legal Entity: <em>[Insert (Pty) Ltd Name]</em><br />
+          CSD Ref: <em>[Insert MAAA Number]</em><br />
+          Date: <em>___________________________</em>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
