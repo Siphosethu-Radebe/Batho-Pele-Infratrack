@@ -18,7 +18,6 @@ import {
   Download,
   Printer,
   Play,
-  ChevronDown,
 } from 'lucide-react';
 import { api, setAuthSession } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
@@ -362,21 +361,18 @@ export default function App() {
               </button>
             ) : (
               <div className="flex items-center gap-2 shrink-0">
-                <div className="hidden sm:inline-flex items-center relative shrink-0">
-                  <select
-                    aria-label="Active Role"
-                    value={activeRoleId}
-                    onChange={(e) => handleRoleSwitch(e.target.value)}
-                    className="appearance-none h-8 rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] pl-2.5 pr-7 text-xs font-semibold text-[#0F172A] whitespace-nowrap focus:outline-none focus:border-[#0066B3] cursor-pointer"
-                  >
-                    {OFFICIAL_ROLES.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({r.title})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#64748B] absolute right-2 pointer-events-none" />
-                </div>
+                <select
+                  aria-label="Active Role"
+                  value={activeRoleId}
+                  onChange={(e) => handleRoleSwitch(e.target.value)}
+                  className="hidden sm:inline-block h-8 rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#0F172A] whitespace-nowrap shrink-0 focus:outline-none focus:border-[#0066B3] cursor-pointer"
+                >
+                  {OFFICIAL_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.title})
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   onClick={() => setLoginModalOpen(true)}
