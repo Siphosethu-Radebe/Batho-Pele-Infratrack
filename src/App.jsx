@@ -18,6 +18,7 @@ import {
   Download,
   Printer,
   Play,
+  ChevronDown,
 } from 'lucide-react';
 import { api, setAuthSession } from './api.js';
 import ExecutiveDashboard from './components/ExecutiveDashboard.jsx';
@@ -134,25 +135,7 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    api
-      .getRuntimeConfig()
-      .then((cfg) => {
-        setRuntimeConfig(cfg);
-        if (cfg?.production_lockout) {
-          api
-            .getAuthMe()
-            .then((me) => {
-              if (me?.user) setSignedInUser(me.user);
-              else setLoginModalOpen(true);
-            })
-            .catch(() => setLoginModalOpen(true));
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const handleRoleSwitch = async (nextRoleId) => {
+  const handleRoleSwitch = useCallback(async (nextRoleId) => {
     setActiveRoleId(nextRoleId);
     const chosen = OFFICIAL_ROLES.find((r) => r.id === nextRoleId);
     if (!chosen) return;
@@ -166,7 +149,40 @@ export default function App() {
     } catch {
       // fallback
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cfg = await api.getRuntimeConfig();
+        if (!active) return;
+        setRuntimeConfig(cfg);
+        try {
+          const me = await api.getAuthMe();
+          if (active && me?.user && me.user.role !== 'FIELD_FOREMAN') {
+            setSignedInUser(me.user);
+            if (OFFICIAL_ROLES.some((r) => r.id === me.user.role)) {
+              setActiveRoleId(me.user.role);
+            }
+            return;
+          }
+        } catch {
+          // no existing valid session
+        }
+        if (cfg?.production_lockout) {
+          if (active) setLoginModalOpen(true);
+        } else if (active) {
+          await handleRoleSwitch('PMU_ENGINEER');
+        }
+      } catch {
+        if (active) await handleRoleSwitch('PMU_ENGINEER');
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [handleRoleSwitch]);
 
   const handleSignOut = async () => {
     try {
@@ -179,10 +195,6 @@ export default function App() {
     setDrawerOpen(false);
     if (effectiveLockout) setLoginModalOpen(true);
   };
-
-  useEffect(() => {
-    handleRoleSwitch('PMU_ENGINEER');
-  }, []);
 
   const loadAll = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
@@ -349,23 +361,26 @@ export default function App() {
                 {signedInUser ? signedInUser.name : 'Sign In'}
               </button>
             ) : (
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="Active Role"
-                  value={activeRoleId}
-                  onChange={(e) => handleRoleSwitch(e.target.value)}
-                  className="hidden sm:block rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#0066B3] cursor-pointer"
-                >
-                  {OFFICIAL_ROLES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} ({r.title})
-                    </option>
-                  ))}
-                </select>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="hidden sm:inline-flex items-center relative shrink-0">
+                  <select
+                    aria-label="Active Role"
+                    value={activeRoleId}
+                    onChange={(e) => handleRoleSwitch(e.target.value)}
+                    className="appearance-none h-8 rounded-[4px] border border-[#DCE3EC] bg-[#F8FAFC] pl-2.5 pr-7 text-xs font-semibold text-[#0F172A] whitespace-nowrap focus:outline-none focus:border-[#0066B3] cursor-pointer"
+                  >
+                    {OFFICIAL_ROLES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.title})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#64748B] absolute right-2 pointer-events-none" />
+                </div>
                 <button
                   type="button"
                   onClick={() => setLoginModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-semibold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   Sign In
@@ -509,15 +524,21 @@ export default function App() {
                   <Printer className="w-4 h-4 shrink-0" />
                   Print Executive Brief
                 </button>
-                <a
-                  href="/api/certificates/export-batch"
-                  download
-                  onClick={() => setDrawerOpen(false)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] text-xs font-semibold text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70]"
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setDrawerOpen(false);
+                    try {
+                      await api.downloadCsv('/certificates/export-batch', 'batho-pele-payout-batch.csv');
+                    } catch (err) {
+                      setError(err.message || 'Could not export CSV.');
+                    }
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-[4px] text-xs font-semibold text-[#334155] hover:bg-[#EDF4FA] hover:text-[#003A70] cursor-pointer"
                 >
                   <Download className="w-4 h-4 shrink-0" />
                   Download Payout CSV
-                </a>
+                </button>
               </div>
             </div>
 

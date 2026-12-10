@@ -1756,8 +1756,13 @@ app.post('/api/work-orders/:id/verify', requirePermission('canApprovePayment'), 
 
     // Issue unique cryptographic Completion Certificate with automatic 10% Defects Retention Hold
     if (!certNumber) {
-      const certCount = db.prepare('SELECT COUNT(*) as c FROM certificates').get().c + 101;
-      certNumber = `CERT-MFMA-2026-0${certCount}`;
+      let seq = (db.prepare('SELECT COUNT(*) as c FROM certificates').get()?.c || 0) + 101;
+      let candidate = `CERT-MFMA-2026-${String(seq).padStart(4, '0')}`;
+      while (db.prepare('SELECT 1 FROM certificates WHERE cert_number = ?').get(candidate)) {
+        seq += 1;
+        candidate = `CERT-MFMA-2026-${String(seq).padStart(4, '0')}`;
+      }
+      certNumber = candidate;
     }
     const verifiedAmount = wo.claimed_cost_zar || wo.estimated_cost_zar;
     const retentionPct = 10;

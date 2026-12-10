@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import {
   api,
-  setAuthSession,
+  setCrewSession,
   CATEGORY_META,
   STATUS_META,
   FIELD_LANGUAGES,
@@ -34,9 +34,16 @@ import {
 const OFFLINE_QUEUE_KEY = 'batho_pele_offline_evidence_queue_v2';
 const GEOFENCE_LIMIT = 20;
 
+const FIELD_ACTIVE_STATUSES = ['DISPATCHED', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'FLAGGED_FRAUD', 'REJECTED'];
+
 export default function FieldCrewMobile({ workOrders = [], crews = [], productionLockout = false, onRefresh }) {
   const activeCrews = crews.filter((c) => c.status !== 'SUSPENDED');
-  const [selectedCrewId, setSelectedCrewId] = useState(activeCrews[0]?.id || 'CONT-VAAL-01');
+  const firstCrewWithJobs = activeCrews.find((c) =>
+    workOrders.some((wo) => wo.assigned_crew_id === c.id && FIELD_ACTIVE_STATUSES.includes(wo.status))
+  );
+  const [selectedCrewId, setSelectedCrewId] = useState(
+    firstCrewWithJobs?.id || activeCrews[0]?.id || 'CONT-VAAL-01'
+  );
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [lang, setLang] = useState('EN'); // EN | ZU | ST | AF | ICONS
 
@@ -87,7 +94,7 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
     try {
       const res = await api.crewLogin(selectedCrewId, foremanPin.trim());
       if (res?.token && res?.user) {
-        setAuthSession({ token: res.token, role: 'FIELD_FOREMAN' });
+        setCrewSession({ token: res.token });
         setForemanSession(res.user);
       }
     } catch (err) {
@@ -95,6 +102,14 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
     } finally {
       setPinLoading(false);
     }
+  };
+
+  const handleSelectCrew = (nextCrewId) => {
+    setSelectedCrewId(nextCrewId);
+    setSelectedOrderId(null);
+    setForemanSession(null);
+    setCrewSession({ token: '' });
+    setPinError('');
   };
 
   const t = FIELD_LANGUAGES[lang] || FIELD_LANGUAGES.EN;
@@ -112,14 +127,12 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
 
   const currentCrew = crews.find((c) => c.id === selectedCrewId) || activeCrews[0];
   const crewOrders = workOrders.filter(
-    (wo) =>
-      wo.assigned_crew_id === selectedCrewId &&
-      ['DISPATCHED', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'FLAGGED_FRAUD', 'REJECTED'].includes(wo.status)
+    (wo) => wo.assigned_crew_id === selectedCrewId && FIELD_ACTIVE_STATUSES.includes(wo.status)
   );
   const activeOrder =
-    workOrders.find((wo) => wo.id === selectedOrderId) ||
+    crewOrders.find((wo) => wo.id === selectedOrderId) ||
     crewOrders[0] ||
-    workOrders.find((wo) => ['DISPATCHED', 'IN_PROGRESS'].includes(wo.status));
+    null;
 
   useEffect(() => {
     if (!activeOrder) return;
@@ -499,7 +512,7 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
             </label>
             <select
               value={selectedCrewId}
-              onChange={(e) => setSelectedCrewId(e.target.value)}
+              onChange={(e) => handleSelectCrew(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"
             >
               {activeCrews.map((c) => (
@@ -545,7 +558,10 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
                 </span>
                 <button
                   type="button"
-                  onClick={() => setForemanSession(null)}
+                  onClick={() => {
+                    setForemanSession(null);
+                    setCrewSession({ token: '' });
+                  }}
                   className="text-[#991B1B] font-semibold hover:underline cursor-pointer"
                 >
                   Switch
@@ -663,7 +679,13 @@ export default function FieldCrewMobile({ workOrders = [], crews = [], productio
               )}
             </div>
 
-            {activeOrder && (
+            {!activeOrder ? (
+              <div className="p-10 text-center space-y-2 text-xs text-[#64748B]">
+                <Wrench className="w-8 h-8 text-[#94A3B8] mx-auto" />
+                <div className="text-sm font-bold text-[#0F172A]">No Assigned Jobs for This Crew</div>
+                <p>Select another active subcontractor on the left, or assign a job from the Dashboard.</p>
+              </div>
+            ) : (
               <form onSubmit={handleSubmitEvidence} className="p-4 space-y-3.5 flex-1">
                 {/* Step 1 / Step 2 Big Toggle */}
                 <div className="grid grid-cols-2 gap-2 bg-slate-200/80 p-1 rounded-xl">

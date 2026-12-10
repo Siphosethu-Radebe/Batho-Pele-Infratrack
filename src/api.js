@@ -1,7 +1,8 @@
 export const API_BASE = '/api';
 
 let authToken = localStorage.getItem('batho_pele_jwt') || '';
-let demoRoleHeader = localStorage.getItem('batho_pele_role') || 'CFO_GATEKEEPER';
+let crewToken = localStorage.getItem('batho_pele_crew_jwt') || '';
+let demoRoleHeader = localStorage.getItem('batho_pele_role') || 'PMU_ENGINEER';
 
 export function setAuthSession({ token, role }) {
   if (token !== undefined) {
@@ -15,20 +16,49 @@ export function setAuthSession({ token, role }) {
   }
 }
 
+export function setCrewSession({ token }) {
+  crewToken = token || '';
+  if (crewToken) localStorage.setItem('batho_pele_crew_jwt', crewToken);
+  else localStorage.removeItem('batho_pele_crew_jwt');
+}
+
 async function request(path, options = {}) {
+  const { useCrewAuth = false, ...fetchOptions } = options;
   const authHeaders = {};
-  if (authToken) authHeaders.Authorization = `Bearer ${authToken}`;
-  if (demoRoleHeader) authHeaders['X-Demo-Role'] = demoRoleHeader;
+  const activeToken = useCrewAuth && crewToken ? crewToken : authToken;
+  if (activeToken) authHeaders.Authorization = `Bearer ${activeToken}`;
+  if (!useCrewAuth && demoRoleHeader) authHeaders['X-Demo-Role'] = demoRoleHeader;
 
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...authHeaders, ...(options.headers || {}) },
-    ...options,
+    headers: { 'Content-Type': 'application/json', ...authHeaders, ...(fetchOptions.headers || {}) },
+    ...fetchOptions,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
+}
+
+async function downloadCsv(path, filename = 'export.csv') {
+  const authHeaders = {};
+  if (authToken) authHeaders.Authorization = `Bearer ${authToken}`;
+  if (demoRoleHeader) authHeaders['X-Demo-Role'] = demoRoleHeader;
+
+  const res = await fetch(`${API_BASE}${path}`, { headers: authHeaders });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const api = {
@@ -70,7 +100,9 @@ export const api = {
     request(`/work-orders/${id}/evidence`, {
       method: 'POST',
       body: JSON.stringify(payload),
+      useCrewAuth: true,
     }),
+  downloadCsv,
   verifyWorkOrder: (id, payload) =>
     request(`/work-orders/${id}/verify`, {
       method: 'POST',

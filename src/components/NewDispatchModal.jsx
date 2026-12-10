@@ -38,6 +38,19 @@ export default function NewDispatchModal({ open, onClose, wards = [], crews = []
         assigned_crew_id: form.assigned_crew_id || null,
       };
       const res = await api.createWorkOrder(payload);
+      setForm({
+        client_entity: CLIENT_ENTITIES[0],
+        category: 'POTHOLE',
+        title: '',
+        description: '',
+        ward_number: wards[0]?.ward_number || 1,
+        street_address: '',
+        priority: 'HIGH',
+        sla_hours: 24,
+        estimated_cost_zar: 18500,
+        assigned_crew_id: '',
+        reported_by: 'District PMU Control Desk',
+      });
       onCreated?.(res.work_order);
       onClose();
     } catch (err) {

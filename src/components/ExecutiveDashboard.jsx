@@ -408,14 +408,20 @@ export default function ExecutiveDashboard({
               <h1 className="font-gov-serif text-2xl font-black text-[#003A70]">Payments</h1>
               <p className="text-sm text-[#64748B]">Approved jobs ready for payout (90% now, 10% warranty hold).</p>
             </div>
-            <a
-              href="/api/certificates/export-batch"
-              download
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold"
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await api.downloadCsv('/certificates/export-batch', 'batho-pele-payout-batch.csv');
+                } catch (err) {
+                  showBanner('error', err.message || 'Could not export payout CSV.');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-[#003A70] hover:bg-[#0066B3] text-white text-xs font-bold cursor-pointer"
             >
               <Download className="w-4 h-4" />
               Export Payout CSV
-            </a>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

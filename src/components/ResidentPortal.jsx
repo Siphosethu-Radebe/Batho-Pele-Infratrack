@@ -222,6 +222,13 @@ export default function ResidentPortal({ initialTrackQuery = '', onGlobalRefresh
       });
       setReportResult(res);
       setResidentPhoto(null);
+      setReportForm((prev) => ({
+        ...prev,
+        street_address: '',
+        description: '',
+        lat: '',
+        lng: '',
+      }));
       if (res.case_number) {
         setMyCases((prev) => {
           const updated = [res.case_number, ...prev.filter((c) => c !== res.case_number)].slice(0, 6);
